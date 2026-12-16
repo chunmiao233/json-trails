@@ -1,0 +1,16 @@
+/target/
+/tmp/
+*.tmp
+*.temp
+*.big
+*.large
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+
+/target
+.driver/

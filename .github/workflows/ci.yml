@@ -1,0 +1,196 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  platform-locked:
+    name: Locked tests and release build (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Install pinned Rust toolchain
+        run: |
+          rustup toolchain install 1.100.1 --profile minimal --component rustfmt --component clippy
+          rustup show active-toolchain
+          rustc --version --verbose
+          cargo --version
+
+      - name: Run locked tests
+        run: cargo test --locked --all-targets
+
+      - name: Build locked release binary
+        run: cargo build --release --locked
+
+  linux-gates:
+    name: Linux full acceptance gates
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Install pinned Rust toolchain
+        shell: bash
+        run: |
+          set -euo pipefail
+          rustup toolchain install 1.100.1 --profile minimal --component rustfmt --component clippy
+          rustup show active-toolchain
+          rustc --version --verbose
+          cargo --version
+
+      - name: Run locked format, lint, test, release build, and manifest checks
+        shell: bash
+        run: |
+          set -euo pipefail
+          cargo fmt --all -- --check
+          cargo clippy --locked --all-targets -- -D warnings
+          cargo test --locked --all-targets
+          cargo build --release --locked
+          git diff --exit-code HEAD -- Cargo.toml Cargo.lock
+
+      - name: Check source line budget and tracked text files
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          import subprocess
+          total = 0
+          for root in ('src', 'tests'):
+              assert Path(root).is_dir() and not Path(root).is_symlink()
+              for p in sorted(Path(root).rglob('*')):
+                  assert not p.is_symlink(), p
+                  if p.is_file():
+                      subprocess.run(['git','ls-files','--error-unmatch','--',str(p)],check=True)
+                      b = p.read_bytes()
+                      b.decode('utf-8')
+                      assert b.endswith(b'\n') and b'\r' not in b, p
+                      total += b.count(b'\n')
+          print('physical lines', total)
+          assert 0 < total <= 5000
+          PY
+
+      - name: Run independent black-box roundtrip matrix
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json, subprocess
+          from collections import namedtuple
+          Num = namedtuple('Num','token')
+          def obj(pairs):
+              d = dict(pairs)
+              assert len(d) == len(pairs)
+              return d
+          def bad(s):
+              raise ValueError(s)
+          def parse(b):
+              return json.loads(b.decode('utf-8'), object_pairs_hook=obj,
+                                parse_int=Num, parse_float=Num, parse_constant=bad)
+          def run(data,*args):
+              p = subprocess.run(['target/release/json-trails','-m',*args],
+                                 input=data, capture_output=True, check=True)
+              assert not p.stderr and p.stdout.endswith(b'\n') and b'\x1b' not in p.stdout
+              return p.stdout
+          cases = [s.encode() for s in [
+              r'{"z":null,"a":[{"x.y":"A\nB"},[]],"0":false}',
+              r'{"":{},"class":[],"中文":"\uD83D\uDE00","a=b;[]":"\u0000\u2028\t"}',
+              r'[-0,1.2300E+02,9007199254740993,18446744073709551616,1e400,1e-999]',
+              r'{"a\"b":"\\","$x":true,"0":"0","e\u0301":1,"é":2}',
+              'true','false','null','-0.0','"text"','[]','{}']]
+          for x in cases:
+              canonical = run(x)
+              for flags in [(),('--no-sort',)]:
+                  lines = run(x,*flags)
+                  for fmt in [(),('--compact',)]:
+                      y = run(lines,'-u',*fmt)
+                      assert parse(x) == parse(y) and run(y) == canonical
+          arr = b'[' + b',\n'.join(cases) + b']'
+          for flags in [(),('--no-sort',)]:
+              a = run(b'\r\n'.join(cases),'-s',*flags)
+              assert a == run(arr,'--stream-array',*flags) == run(arr,*flags)
+              assert parse(run(a,'-u')) == parse(arr)
+          PY
+
+      - name: Verify 1 GiB streaming memory bounds and byte-exact output
+        shell: bash
+        run: |
+          set -euo pipefail
+          for mode in --stream --stream-array; do
+          python3 - "$mode" <<'PY'
+          import pathlib, resource, subprocess, sys, tempfile
+          mode = sys.argv[1]
+          array = mode == '--stream-array'
+          n = 1 << 20
+          def record(i):
+              return b'"' + b'%07d' % i + b'x'*1014 + b'"'
+          with tempfile.TemporaryDirectory() as d:
+              src = pathlib.Path(d) / 'data'
+              with src.open('wb') as f:
+                  if array:
+                      f.write(b'[')
+                  for i in range(n):
+                      f.write(record(i))
+                      f.write((b',' if i+1 < n else b']') if array else b'\n')
+              size = src.stat().st_size
+              assert size == (1 << 30) + int(array)
+              with tempfile.TemporaryFile() as err:
+                  with subprocess.Popen(['target/release/json-trails','-m',mode,str(src)],
+                                        stdout=subprocess.PIPE, stderr=err) as p:
+                      assert p.stdout.readline() == b'json = [];\n'
+                      for i in range(n):
+                          want = b'json[%d] = ' % i + record(i) + b';\n'
+                          assert p.stdout.readline() == want, i
+                      assert p.stdout.read(1) == b'' and p.wait() == 0
+                  assert err.tell() == 0
+              rss = resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss
+              print(mode, 'bytes', size, 'lines', n+1, 'peak KiB', rss)
+              assert 0 < rss <= 65536
+          PY
+          done
+
+      - name: Verify first record visibility before EOF
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import os, select, subprocess, time
+          for flag,first,last in [('-s',b'1\n',b'2\n'),('--stream-array',b'[1,',b'2]')]:
+              p = subprocess.Popen(['target/release/json-trails',flag,'-m'],
+                  stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.PIPE,bufsize=0)
+              try:
+                  p.stdin.write(first)
+                  p.stdin.flush()
+                  start = time.monotonic()
+                  deadline = start+3
+                  got = b''
+                  want = b'json = [];\njson[0] = 1;\n'
+                  while len(got) < len(want):
+                      assert select.select([p.stdout],[],[],max(0,deadline-time.monotonic()))[0]
+                      part = os.read(p.stdout.fileno(),4096)
+                      assert part
+                      got += part
+                  elapsed = time.monotonic()-start
+                  assert got == want and elapsed <= 3
+                  print(flag, "first record seconds", elapsed)
+                  out,err = p.communicate(last,timeout=3)
+                  assert (p.returncode,out,err) == (0,b'json[1] = 2;\n',b'')
+              finally:
+                  if p.poll() is None:
+                      p.kill()
+                  p.wait()
+          PY
