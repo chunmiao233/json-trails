@@ -60,10 +60,7 @@ pub struct NumberToken(Box<str>);
 impl NumberToken {
     pub fn parse(token: &[u8]) -> Result<Self, NumberError> {
         validate(token)?;
-        let text: String = token
-            .iter()
-            .map(|&byte| char::from(byte))
-            .collect();
+        let text: String = token.iter().map(|&byte| char::from(byte)).collect();
         Ok(Self(text.into_boxed_str()))
     }
 
@@ -94,10 +91,7 @@ fn validate(token: &[u8]) -> Result<(), NumberError> {
         Some(b'0') => {
             index += 1;
             if is_digit(token, index) {
-                return Err(NumberError::new(
-                    NumberErrorKind::LeadingZero,
-                    index,
-                ));
+                return Err(NumberError::new(NumberErrorKind::LeadingZero, index));
             }
         }
         Some(b'1'..=b'9') => {
@@ -140,10 +134,7 @@ fn validate(token: &[u8]) -> Result<(), NumberError> {
     }
 
     if index != length {
-        return Err(NumberError::new(
-            NumberErrorKind::TrailingCharacter,
-            index,
-        ));
+        return Err(NumberError::new(NumberErrorKind::TrailingCharacter, index));
     }
     Ok(())
 }

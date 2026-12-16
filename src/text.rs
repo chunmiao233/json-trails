@@ -73,9 +73,7 @@ impl StringErrorKind {
             Self::ExpectedOpeningQuote => "start the string with a double quote",
             Self::UnterminatedString => "add the closing double quote before end of input",
             Self::IncompleteEscape => "put an escape character after '\\'",
-            Self::InvalidEscape => {
-                "use \\\" \\\\ \\/ \\b \\f \\n \\r \\t or \\uXXXX"
-            }
+            Self::InvalidEscape => "use \\\" \\\\ \\/ \\b \\f \\n \\r \\t or \\uXXXX",
             Self::InvalidUnicodeEscape => "write \\u followed by four hexadecimal digits",
             Self::UnpairedHighSurrogate => {
                 "follow each high surrogate with a \\uDC00-\\uDFFF escape"
@@ -83,9 +81,7 @@ impl StringErrorKind {
             Self::UnpairedLowSurrogate => {
                 "remove the low surrogate or precede it with a high surrogate"
             }
-            Self::RawControlCharacter => {
-                "escape control characters with \\n, \\r, \\t, or \\uXXXX"
-            }
+            Self::RawControlCharacter => "escape control characters with \\n, \\r, \\t, or \\uXXXX",
             Self::InvalidUtf8 => "save the input as valid UTF-8",
         }
     }
@@ -141,15 +137,9 @@ fn parse_hex4(input: &[u8], start: usize) -> Result<(u16, usize), StringError> {
     Ok((value, start + 4))
 }
 
-pub fn decode_utf8_scalar(
-    input: &[u8],
-    start: usize,
-) -> Result<(char, usize), StringError> {
+pub fn decode_utf8_scalar(input: &[u8], start: usize) -> Result<(char, usize), StringError> {
     let Some(&first) = input.get(start) else {
-        return Err(StringError::new(
-            input.len(),
-            StringErrorKind::InvalidUtf8,
-        ));
+        return Err(StringError::new(input.len(), StringErrorKind::InvalidUtf8));
     };
     if first.is_ascii() {
         return Ok((first as char, 1));
@@ -170,16 +160,10 @@ pub fn decode_utf8_scalar(
 
     let second_index = start.saturating_add(1);
     let Some(&second) = input.get(second_index) else {
-        return Err(StringError::new(
-            input.len(),
-            StringErrorKind::InvalidUtf8,
-        ));
+        return Err(StringError::new(input.len(), StringErrorKind::InvalidUtf8));
     };
     if !(second_min..=second_max).contains(&second) {
-        return Err(StringError::new(
-            second_index,
-            StringErrorKind::InvalidUtf8,
-        ));
+        return Err(StringError::new(second_index, StringErrorKind::InvalidUtf8));
     }
 
     let mask = match width {
@@ -193,10 +177,7 @@ pub fn decode_utf8_scalar(
     for offset in 2_usize..width {
         let index = start.saturating_add(offset);
         let Some(&byte) = input.get(index) else {
-            return Err(StringError::new(
-                input.len(),
-                StringErrorKind::InvalidUtf8,
-            ));
+            return Err(StringError::new(input.len(), StringErrorKind::InvalidUtf8));
         };
         if !(0x80..=0xBF).contains(&byte) {
             return Err(StringError::new(index, StringErrorKind::InvalidUtf8));
@@ -245,8 +226,7 @@ fn scan_json_string(input: &[u8], start: usize) -> Result<usize, StringError> {
                         index = escaped_index + 1;
                     }
                     b'u' => {
-                        let (unit, after_escape) =
-                            parse_hex4(input, escaped_index + 1)?;
+                        let (unit, after_escape) = parse_hex4(input, escaped_index + 1)?;
                         if (0xD800..=0xDBFF).contains(&unit) {
                             let low_start = after_escape;
                             if input.get(low_start) != Some(&b'\\') {
@@ -302,10 +282,7 @@ fn scan_json_string(input: &[u8], start: usize) -> Result<usize, StringError> {
     }
 }
 
-pub fn decode_json_string(
-    input: &[u8],
-    start: usize,
-) -> Result<(String, usize), StringError> {
+pub fn decode_json_string(input: &[u8], start: usize) -> Result<(String, usize), StringError> {
     let end = scan_json_string(input, start)?;
     let token = &input[start..end];
 
@@ -314,10 +291,7 @@ pub fn decode_json_string(
         Err(error) => {
             let relative = error.column().saturating_sub(1);
             let offset = start.saturating_add(relative).min(end);
-            Err(StringError::new(
-                offset,
-                StringErrorKind::InvalidEscape,
-            ))
+            Err(StringError::new(offset, StringErrorKind::InvalidEscape))
         }
     }
 }
@@ -328,9 +302,7 @@ fn push_hex4(out: &mut String, code: u32) {
 
 fn needs_unicode_escape(ch: char) -> bool {
     let code = ch as u32;
-    code <= 0x1F
-        || (0x7F..=0x9F).contains(&code)
-        || matches!(code, 0x2028 | 0x2029)
+    code <= 0x1F || (0x7F..=0x9F).contains(&code) || matches!(code, 0x2028 | 0x2029)
 }
 
 pub fn push_json_string(out: &mut String, value: &str) {

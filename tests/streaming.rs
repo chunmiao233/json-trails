@@ -19,7 +19,10 @@ fn assert_data_error(output: &Output, location: &str, reason: &str) {
     let text = stderr(output);
     assert!(text.contains("json-trails"), "missing program name: {text}");
     assert!(text.contains("<stdin>"), "missing source: {text}");
-    assert!(text.contains(location), "expected location {location} in: {text}");
+    assert!(
+        text.contains(location),
+        "expected location {location} in: {text}"
+    );
     assert!(text.contains(reason), "expected reason {reason} in: {text}");
     assert!(!text.contains('\u{1b}'), "diagnostic contains ESC: {text}");
 }
@@ -121,7 +124,7 @@ fn string_delimiters_and_buffer_boundaries_are_preserved() {
     let mut token = Vec::with_capacity(71_000);
     token.push(b'"');
     token.resize(1 + 65_533, b'a');
-    token.extend_from_slice(&[b'\\', b'\\', b'\\', b'"', b'[', b']', b',']);
+    token.extend_from_slice(b"\\\\\\\"[],");
     token.resize(token.len() + 5_000, b'b');
     token.push(b'"');
     let mut array_input = Vec::with_capacity(token.len() + 2);
@@ -167,7 +170,10 @@ fn assert_first_item_visible(
 ) {
     let mut command = Command::new(env!("CARGO_BIN_EXE_json-trails"));
     command.args([flag, "-m"]);
-    command.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped());
+    command
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
     let mut child = command.spawn().expect("spawn json-trails");
     let mut stdin = child.stdin.take().expect("stdin pipe");
     let stdout = child.stdout.take().expect("stdout pipe");
@@ -195,18 +201,25 @@ fn assert_first_item_visible(
     let start = Instant::now();
     let deadline = start + Duration::from_secs(3);
 
-    let remaining = deadline.checked_duration_since(Instant::now()).unwrap_or(Duration::ZERO);
-    let header = receiver.recv_timeout(remaining).unwrap_or_else(|error| {
-        panic!("{flag}: header not visible before EOF: {error}")
-    });
+    let remaining = deadline
+        .checked_duration_since(Instant::now())
+        .unwrap_or(Duration::ZERO);
+    let header = receiver
+        .recv_timeout(remaining)
+        .unwrap_or_else(|error| panic!("{flag}: header not visible before EOF: {error}"));
     assert_eq!(header.as_slice(), b"json = [];\n");
 
-    let remaining = deadline.checked_duration_since(Instant::now()).unwrap_or(Duration::ZERO);
-    let item = receiver.recv_timeout(remaining).unwrap_or_else(|error| {
-        panic!("{flag}: first item not visible before EOF: {error}")
-    });
+    let remaining = deadline
+        .checked_duration_since(Instant::now())
+        .unwrap_or(Duration::ZERO);
+    let item = receiver
+        .recv_timeout(remaining)
+        .unwrap_or_else(|error| panic!("{flag}: first item not visible before EOF: {error}"));
     assert_eq!(item.as_slice(), first_line);
-    assert!(start.elapsed() <= Duration::from_secs(3), "{flag}: first item too late");
+    assert!(
+        start.elapsed() <= Duration::from_secs(3),
+        "{flag}: first item too late"
+    );
 
     stdin.write_all(rest).expect("write remaining input");
     stdin.flush().expect("flush remaining input");
@@ -220,21 +233,20 @@ fn assert_first_item_visible(
     reader.join().expect("stdout reader thread");
 
     let mut error_bytes = Vec::new();
-    stderr_pipe.read_to_end(&mut error_bytes).expect("read child stderr");
-    assert!(receiver.try_recv().is_err(), "{flag}: unexpected extra stdout line");
+    stderr_pipe
+        .read_to_end(&mut error_bytes)
+        .expect("read child stderr");
+    assert!(
+        receiver.try_recv().is_err(),
+        "{flag}: unexpected extra stdout line"
+    );
     assert!(status.success(), "{flag}: exit status {status}");
     assert!(error_bytes.is_empty(), "{flag}: unexpected stderr");
 }
 
 #[test]
 fn first_item_is_visible_before_eof_in_both_streaming_modes() {
-    assert_first_item_visible(
-        "-s",
-        b"1\n",
-        b"2\n",
-        b"json[0] = 1;\n",
-        b"json[1] = 2;\n",
-    );
+    assert_first_item_visible("-s", b"1\n", b"2\n", b"json[0] = 1;\n", b"json[1] = 2;\n");
     assert_first_item_visible(
         "--stream-array",
         b"[1,",

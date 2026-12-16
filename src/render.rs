@@ -14,11 +14,7 @@ pub enum Node {
     Null,
 }
 
-pub fn write_json<W: Write + ?Sized>(
-    out: &mut W,
-    root: &Node,
-    compact: bool,
-) -> io::Result<()> {
+pub fn write_json<W: Write + ?Sized>(out: &mut W, root: &Node, compact: bool) -> io::Result<()> {
     write_node(out, root, 0, compact)?;
     out.write_all(b"\n")
 }

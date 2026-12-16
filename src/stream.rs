@@ -35,14 +35,7 @@ fn plain(s: &Source, p: BytePosition, r: &str, h: &str) -> DataError {
     DataError::new(s.clone(), p.line, p.column, r, h)
 }
 
-fn limited(
-    s: &Source,
-    p: BytePosition,
-    r: &str,
-    lim: u64,
-    u: &'static str,
-    h: &str,
-) -> DataError {
+fn limited(s: &Source, p: BytePosition, r: &str, lim: u64, u: &'static str, h: &str) -> DataError {
     DataError::limit(s.clone(), p.line, p.column, r, lim, u, h)
 }
 
@@ -55,11 +48,16 @@ fn data_error(s: &Source, p: BytePosition, rec: Option<u64>, r: &str, h: &str) -
 }
 
 fn limit_position(line: u64) -> BytePosition {
-    BytePosition { line, column: MAX_STREAM_RECORD_BYTES + 1 }
+    BytePosition {
+        line,
+        column: MAX_STREAM_RECORD_BYTES + 1,
+    }
 }
 
 fn record_limit_error(s: &Source, p: BytePosition, rec: u64) -> Error {
-    limited(s, p, REC_R, MAX_STREAM_RECORD_BYTES, "bytes", REC_H).with_record(rec).into()
+    limited(s, p, REC_R, MAX_STREAM_RECORD_BYTES, "bytes", REC_H)
+        .with_record(rec)
+        .into()
 }
 
 fn index_limit_error(s: &Source, p: BytePosition, rec: u64) -> Error {
@@ -89,14 +87,15 @@ struct RecordWriter<'a> {
 }
 impl RecordWriter<'_> {
     fn emit(&mut self, bytes: &[u8], start: BytePosition, record_no: u64) -> Check {
-        let value = parse_document_with_depth(bytes, 1).map_err(|error| {
-            json_record_error(self.source, start, bytes, error, record_no)
-        })?;
+        let value = parse_document_with_depth(bytes, 1)
+            .map_err(|error| json_record_error(self.source, start, bytes, error, record_no))?;
         let index_value = record_no.saturating_sub(1);
         let index = u32::try_from(index_value)
             .map_err(|_| index_limit_error(self.source, start, record_no))?;
         let (order, colored) = (self.order, self.colored);
-        write_and_flush(self.output, |w| write_stream_item(w, index, &value, order, colored))
+        write_and_flush(self.output, |w| {
+            write_stream_item(w, index, &value, order, colored)
+        })
     }
 }
 
@@ -130,7 +129,10 @@ fn write_and_flush(
     write: impl FnOnce(&mut OutputBridge<'_>) -> io::Result<()>,
 ) -> Check {
     let (result, failure) = {
-        let mut bridge = OutputBridge { output, failure: None };
+        let mut bridge = OutputBridge {
+            output,
+            failure: None,
+        };
         let result = write(&mut bridge);
         (result, bridge.failure.take())
     };
@@ -172,7 +174,12 @@ pub fn run_line_stream(
 ) -> Check {
     let source = input.source().clone();
     write_and_flush(output, |w| write_stream_header(w, colored))?;
-    let mut writer = RecordWriter { source: &source, output, order, colored };
+    let mut writer = RecordWriter {
+        source: &source,
+        output,
+        order,
+        colored,
+    };
     let mut record = Vec::new();
     let mut line_no = 1_u64;
     let mut record_no = 0_u64;
@@ -190,7 +197,11 @@ pub fn run_line_stream(
                 } else {
                     record.last().copied() == Some(b'\r')
                 };
-                let effective_len = if final_is_cr { raw_len.saturating_sub(1) } else { raw_len };
+                let effective_len = if final_is_cr {
+                    raw_len.saturating_sub(1)
+                } else {
+                    raw_len
+                };
                 if effective_len > RECORD_LIMIT_BYTES {
                     return Err(line_limit_error(&source, line_no, record_no));
                 }
@@ -206,8 +217,8 @@ pub fn run_line_stream(
             let chunk_len = available.len();
             let new_len = record.len().saturating_add(chunk_len);
             let pending_limit = RECORD_LIMIT_BYTES + 1;
-            let non_cr_pending = new_len == pending_limit
-                && available.last().copied() != Some(b'\r');
+            let non_cr_pending =
+                new_len == pending_limit && available.last().copied() != Some(b'\r');
             if new_len > pending_limit || non_cr_pending {
                 return Err(line_limit_error(&source, line_no, record_no));
             }
@@ -216,7 +227,10 @@ pub fn run_line_stream(
         }
         if terminated {
             record_no = record_no.saturating_add(1);
-            let start = BytePosition { line: line_no.saturating_sub(1), column: 1 };
+            let start = BytePosition {
+                line: line_no.saturating_sub(1),
+                column: 1,
+            };
             writer.emit(&record, start, record_no)?;
             record.clear();
             continue;
@@ -228,7 +242,10 @@ pub fn run_line_stream(
             return Err(line_limit_error(&source, line_no, record_no));
         }
         record_no = record_no.saturating_add(1);
-        let start = BytePosition { line: line_no, column: 1 };
+        let start = BytePosition {
+            line: line_no,
+            column: 1,
+        };
         writer.emit(&record, start, record_no)?;
         record.clear();
         break;
@@ -277,7 +294,12 @@ pub fn run_array_stream(
     let mut cursor = BytePosition::start();
     confirm_array_open(input, &mut cursor, &source)?;
     write_and_flush(output, |w| write_stream_header(w, colored))?;
-    let mut writer = RecordWriter { source: &source, output, order, colored };
+    let mut writer = RecordWriter {
+        source: &source,
+        output,
+        order,
+        colored,
+    };
     let mut record = Vec::new();
     let mut record_len = 0_u64;
     let mut first_over = None;
@@ -307,9 +329,7 @@ pub fn run_array_stream(
                 }
                 return match parse_document_with_depth(&record, 1) {
                     Ok(_) => Err(data_error(&source, cursor, Some(rec_no), SEP_R, SEP_H)),
-                    Err(error) => {
-                        Err(json_record_error(&source, start, &record, error, rec_no))
-                    }
+                    Err(error) => Err(json_record_error(&source, start, &record, error, rec_no)),
                 };
             }
             if !empty {
@@ -367,7 +387,11 @@ pub fn run_array_stream(
                         }
                         if record_len > MAX_STREAM_RECORD_BYTES {
                             let at = first_over.unwrap_or(pos);
-                            return Err(record_limit_error(&source, at, completed.saturating_add(1)));
+                            return Err(record_limit_error(
+                                &source,
+                                at,
+                                completed.saturating_add(1),
+                            ));
                         }
                         record.push(byte);
                         update_value_state(byte, &mut depth, &mut in_string, &mut escaped);

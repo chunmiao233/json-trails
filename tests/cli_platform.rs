@@ -22,9 +22,9 @@ use std::os::fd::FromRawFd;
 #[cfg(target_os = "linux")]
 use std::ptr::{null, null_mut};
 
-use common::{assert_success, code, run, run_with, stderr};
 #[cfg(target_os = "linux")]
 use common::{apply_env, base};
+use common::{assert_success, code, run, run_with, stderr};
 
 const SAMPLE: &[u8] = br#"{"z":null,"a":[{"x.y":"A\nB"},[]],"0":false}"#;
 const SIMPLE_FORWARD: &str = "json = {};\njson.a = 1;\n";
@@ -36,7 +36,10 @@ struct TempDir(PathBuf);
 
 impl TempDir {
     fn new(label: &str) -> Self {
-        let nanos = SystemTime::now().duration_since(UNIX_EPOCH).expect("clock").as_nanos();
+        let nanos = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .expect("clock")
+            .as_nanos();
         let name = format!("json-trails-{label}-{}-{nanos}", std::process::id());
         let path = env::temp_dir().join(name);
         fs::create_dir(&path).expect("create temp dir");
@@ -208,7 +211,10 @@ fn pipe_color_defaults_and_forced_modes() {
     let fragments = b"\x1b[1;34mjson\x1b[0m|\x1b[1;34ma\x1b[0m|\x1b[31m0\x1b[0m|\x1b[31m1\x1b[0m|\x1b[36mtrue\x1b[0m|\x1b[36mnull\x1b[0m|\x1b[35m{}\x1b[0m|\x1b[35m[]\x1b[0m|\x1b[33m\"x.y\"\x1b[0m|\x1b[33m\"v\"\x1b[0m";
     for fragment in fragments.split(|&byte| byte == b'|') {
         assert!(
-            forced.stdout.windows(fragment.len()).any(|window| window == fragment),
+            forced
+                .stdout
+                .windows(fragment.len())
+                .any(|window| window == fragment),
             "missing SGR fragment {fragment:?}"
         );
     }
@@ -238,7 +244,10 @@ fn run_pty(args: &[&str], input: &[u8], envs: &[(&str, Option<&str>)]) -> Output
     let mut command = base();
     command.args(args.iter().copied());
     apply_env(&mut command, envs);
-    command.stdin(Stdio::piped()).stdout(Stdio::from(slave)).stderr(Stdio::piped());
+    command
+        .stdin(Stdio::piped())
+        .stdout(Stdio::from(slave))
+        .stderr(Stdio::piped());
     let mut child = command.spawn().expect("spawn pty");
     drop(command);
 
@@ -248,9 +257,18 @@ fn run_pty(args: &[&str], input: &[u8], envs: &[(&str, Option<&str>)]) -> Output
     let mut stdout = Vec::new();
     let _ = master.read_to_end(&mut stdout);
     let mut stderr_bytes = Vec::new();
-    child.stderr.take().expect("stderr").read_to_end(&mut stderr_bytes).expect("read stderr");
+    child
+        .stderr
+        .take()
+        .expect("stderr")
+        .read_to_end(&mut stderr_bytes)
+        .expect("read stderr");
     let status = child.wait().expect("wait pty");
-    Output { status, stdout, stderr: stderr_bytes }
+    Output {
+        status,
+        stdout,
+        stderr: stderr_bytes,
+    }
 }
 
 #[cfg(target_os = "linux")]
@@ -286,7 +304,10 @@ fn linux_pty_color_policy_and_overrides() {
 fn linux_closed_stdout_pipe_is_silent_success() {
     let mut command = base();
     command.args(["-m"]);
-    command.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped());
+    command
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
     let mut child = command.spawn().expect("spawn json-trails");
     drop(child.stdout.take());
     let mut stdin = child.stdin.take().expect("stdin");

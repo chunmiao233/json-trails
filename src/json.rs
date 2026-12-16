@@ -36,7 +36,12 @@ pub struct JsonError {
 }
 impl JsonError {
     const fn new(offset: usize, reason: &'static str, hint: &'static str) -> Self {
-        Self { offset, reason, hint, limit_threshold: None }
+        Self {
+            offset,
+            reason,
+            hint,
+            limit_threshold: None,
+        }
     }
 
     const fn depth(offset: usize) -> Self {
@@ -72,10 +77,7 @@ pub fn parse_document(input: &[u8]) -> Result<Value, JsonError> {
     parse_document_with_depth(input, 0)
 }
 
-pub fn parse_document_with_depth(
-    input: &[u8],
-    enclosing_depth: u32,
-) -> Result<Value, JsonError> {
+pub fn parse_document_with_depth(input: &[u8], enclosing_depth: u32) -> Result<Value, JsonError> {
     if enclosing_depth > MAX_CONTAINER_DEPTH {
         return Err(JsonError::depth(0));
     }
@@ -151,8 +153,7 @@ impl<'a> Parser<'a> {
             if self.peek() != Some(b'"') {
                 return Err(self.unexpected(key_start, KEY_R, KEY_H));
             }
-            let (key, next) =
-                decode_json_string(self.input, self.pos).map_err(JsonError::from)?;
+            let (key, next) = decode_json_string(self.input, self.pos).map_err(JsonError::from)?;
             self.pos = next;
             if !seen.insert(key.clone()) {
                 return Err(JsonError::new(key_start, DUP_R, DUP_H));
@@ -207,8 +208,7 @@ impl<'a> Parser<'a> {
     }
 
     fn parse_string(&mut self) -> Result<Value, JsonError> {
-        let (text, end) =
-            decode_json_string(self.input, self.pos).map_err(JsonError::from)?;
+        let (text, end) = decode_json_string(self.input, self.pos).map_err(JsonError::from)?;
         self.pos = end;
         Ok(Value::String(text))
     }
@@ -238,9 +238,7 @@ impl<'a> Parser<'a> {
         }
         let token = &self.input[start..end];
         let number = NumberToken::parse(token)
-            .map_err(|error| {
-                self.unexpected(start + error.offset, error.reason(), error.hint())
-            })?;
+            .map_err(|error| self.unexpected(start + error.offset, error.reason(), error.hint()))?;
         self.pos = end;
         Ok(Value::Number(number))
     }
@@ -249,16 +247,7 @@ impl<'a> Parser<'a> {
 fn is_number_boundary(byte: u8) -> bool {
     matches!(
         byte,
-        b' ' | b'\t'
-            | b'\r'
-            | b'\n'
-            | b','
-            | b']'
-            | b'}'
-            | b'['
-            | b'{'
-            | b':'
-            | b'"'
+        b' ' | b'\t' | b'\r' | b'\n' | b',' | b']' | b'}' | b'[' | b'{' | b':' | b'"'
     )
 }
 

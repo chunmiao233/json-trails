@@ -19,11 +19,18 @@ pub struct MergeTree {
 
 impl MergeTree {
     pub fn new() -> Self {
-        Self { root: Node::Null, assignments: 0 }
+        Self {
+            root: Node::Null,
+            assignments: 0,
+        }
     }
 
     pub fn apply_statement(&mut self, stmt: &Statement, source: &Source, line: u64) -> Check {
-        let ctx = Context { statement: stmt, source, line };
+        let ctx = Context {
+            statement: stmt,
+            source,
+            line,
+        };
         apply_at(&mut self.root, stmt.path.segments(), 0, &ctx)?;
         self.assignments = self.assignments.saturating_add(1);
         Ok(())
@@ -134,12 +141,8 @@ fn apply_at(node: &mut Node, segs: &[PathSegment], at: usize, ctx: &Context<'_>)
             let child = items.entry(*index).or_insert(Node::Null);
             apply_at(child, segs, at + 1, ctx)
         }
-        (Node::Object(_), PathSegment::Index(_)) => {
-            Err(ctx.conflict(at, "object", "array"))
-        }
-        (Node::Array(_), PathSegment::Key(_)) => {
-            Err(ctx.conflict(at, "array", "object"))
-        }
+        (Node::Object(_), PathSegment::Index(_)) => Err(ctx.conflict(at, "object", "array")),
+        (Node::Array(_), PathSegment::Key(_)) => Err(ctx.conflict(at, "array", "object")),
         (slot, seg) => {
             *slot = match seg {
                 PathSegment::Key(_) => Node::Object(BTreeMap::new()),
@@ -179,9 +182,7 @@ fn replace(
 
 fn count_nulls(node: &Node, total: &mut u64) -> bool {
     match node {
-        Node::Object(children) => {
-            children.values().all(|child| count_nulls(child, total))
-        }
+        Node::Object(children) => children.values().all(|child| count_nulls(child, total)),
         Node::Array(items) => {
             let length = items
                 .keys()
