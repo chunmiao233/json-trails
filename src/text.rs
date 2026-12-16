@@ -75,12 +75,8 @@ impl StringErrorKind {
             Self::IncompleteEscape => "put an escape character after '\\'",
             Self::InvalidEscape => "use \\\" \\\\ \\/ \\b \\f \\n \\r \\t or \\uXXXX",
             Self::InvalidUnicodeEscape => "write \\u followed by four hexadecimal digits",
-            Self::UnpairedHighSurrogate => {
-                "follow each high surrogate with a \\uDC00-\\uDFFF escape"
-            }
-            Self::UnpairedLowSurrogate => {
-                "remove the low surrogate or precede it with a high surrogate"
-            }
+            Self::UnpairedHighSurrogate => "follow each high surrogate with a \\uDC00-\\uDFFF escape",
+            Self::UnpairedLowSurrogate => "remove the low surrogate or precede it with a high surrogate",
             Self::RawControlCharacter => "escape control characters with \\n, \\r, \\t, or \\uXXXX",
             Self::InvalidUtf8 => "save the input as valid UTF-8",
         }
@@ -121,16 +117,10 @@ fn parse_hex4(input: &[u8], start: usize) -> Result<(u16, usize), StringError> {
     for offset in 0_usize..4_usize {
         let index = start.saturating_add(offset);
         let Some(&byte) = input.get(index) else {
-            return Err(StringError::new(
-                input.len(),
-                StringErrorKind::InvalidUnicodeEscape,
-            ));
+            return Err(StringError::new(input.len(), StringErrorKind::InvalidUnicodeEscape));
         };
         let Some(digit) = hex_nibble(byte) else {
-            return Err(StringError::new(
-                index,
-                StringErrorKind::InvalidUnicodeEscape,
-            ));
+            return Err(StringError::new(index, StringErrorKind::InvalidUnicodeEscape));
         };
         value = (value << 4) | u16::from(digit);
     }
@@ -194,19 +184,13 @@ pub fn decode_utf8_scalar(input: &[u8], start: usize) -> Result<(char, usize), S
 fn scan_json_string(input: &[u8], start: usize) -> Result<usize, StringError> {
     if input.get(start) != Some(&b'"') {
         let offset = start.min(input.len());
-        return Err(StringError::new(
-            offset,
-            StringErrorKind::ExpectedOpeningQuote,
-        ));
+        return Err(StringError::new(offset, StringErrorKind::ExpectedOpeningQuote));
     }
 
     let mut index = start + 1;
     loop {
         let Some(&byte) = input.get(index) else {
-            return Err(StringError::new(
-                input.len(),
-                StringErrorKind::UnterminatedString,
-            ));
+            return Err(StringError::new(input.len(), StringErrorKind::UnterminatedString));
         };
 
         match byte {
@@ -215,10 +199,7 @@ fn scan_json_string(input: &[u8], start: usize) -> Result<usize, StringError> {
                 let escape_start = index;
                 let escaped_index = index + 1;
                 let Some(&escaped) = input.get(escaped_index) else {
-                    return Err(StringError::new(
-                        input.len(),
-                        StringErrorKind::IncompleteEscape,
-                    ));
+                    return Err(StringError::new(input.len(), StringErrorKind::IncompleteEscape));
                 };
 
                 match escaped {
@@ -230,10 +211,7 @@ fn scan_json_string(input: &[u8], start: usize) -> Result<usize, StringError> {
                         if (0xD800..=0xDBFF).contains(&unit) {
                             let low_start = after_escape;
                             if input.get(low_start) != Some(&b'\\') {
-                                return Err(StringError::new(
-                                    low_start,
-                                    StringErrorKind::UnpairedHighSurrogate,
-                                ));
+                                return Err(StringError::new(low_start, StringErrorKind::UnpairedHighSurrogate));
                             }
                             let u_index = low_start + 1;
                             if input.get(u_index) != Some(&b'u') {
@@ -244,34 +222,22 @@ fn scan_json_string(input: &[u8], start: usize) -> Result<usize, StringError> {
                             }
                             let (low, pair_end) = parse_hex4(input, u_index + 1)?;
                             if !(0xDC00..=0xDFFF).contains(&low) {
-                                return Err(StringError::new(
-                                    low_start,
-                                    StringErrorKind::UnpairedHighSurrogate,
-                                ));
+                                return Err(StringError::new(low_start, StringErrorKind::UnpairedHighSurrogate));
                             }
                             index = pair_end;
                         } else if (0xDC00..=0xDFFF).contains(&unit) {
-                            return Err(StringError::new(
-                                escape_start,
-                                StringErrorKind::UnpairedLowSurrogate,
-                            ));
+                            return Err(StringError::new(escape_start, StringErrorKind::UnpairedLowSurrogate));
                         } else {
                             index = after_escape;
                         }
                     }
                     _ => {
-                        return Err(StringError::new(
-                            escaped_index,
-                            StringErrorKind::InvalidEscape,
-                        ));
+                        return Err(StringError::new(escaped_index, StringErrorKind::InvalidEscape));
                     }
                 }
             }
             0x00..=0x1F => {
-                return Err(StringError::new(
-                    index,
-                    StringErrorKind::RawControlCharacter,
-                ));
+                return Err(StringError::new(index, StringErrorKind::RawControlCharacter));
             }
             _ if byte.is_ascii() => index += 1,
             _ => {

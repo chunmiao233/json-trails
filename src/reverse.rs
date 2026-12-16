@@ -29,8 +29,8 @@ pub fn run(input: &mut Input, output: &mut Output, compact: bool) -> Result<()> 
         }
 
         if !is_ignored(&line) {
-            let statement = parse_statement(&line)
-                .map_err(|error| error.into_data_error(input.source().clone(), line_number))?;
+            let statement =
+                parse_statement(&line).map_err(|error| error.into_data_error(input.source().clone(), line_number))?;
             tree.apply_statement(&statement, input.source(), line_number)?;
         }
 
@@ -40,9 +40,7 @@ pub fn run(input: &mut Input, output: &mut Output, compact: bool) -> Result<()> 
             eof_column = 1;
         } else {
             eof_line = line_number;
-            eof_column = u64::try_from(original_len)
-                .unwrap_or(u64::MAX)
-                .saturating_add(1);
+            eof_column = u64::try_from(original_len).unwrap_or(u64::MAX).saturating_add(1);
         }
     }
 

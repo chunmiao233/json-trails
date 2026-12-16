@@ -14,8 +14,7 @@ const REC_H: &str = "keep each record and its surrounding whitespace at or below
 const IDX_R: &str = "streaming array index exceeds supported range";
 const IDX_H: &str = "limit the stream to at most 4294967296 elements";
 const OPEN_R: &str = "expected '[' to start a top-level JSON array";
-const OPEN_H: &str =
-    "provide one top-level JSON array, or use --stream for newline-delimited values";
+const OPEN_H: &str = "provide one top-level JSON array, or use --stream for newline-delimited values";
 const AFTER_R: &str = "expected a JSON value after ','";
 const AFTER_H: &str = "provide a value after the comma or close the array";
 const EOF_R: &str = "unterminated top-level JSON array; expected ']'";
@@ -90,12 +89,9 @@ impl RecordWriter<'_> {
         let value = parse_document_with_depth(bytes, 1)
             .map_err(|error| json_record_error(self.source, start, bytes, error, record_no))?;
         let index_value = record_no.saturating_sub(1);
-        let index = u32::try_from(index_value)
-            .map_err(|_| index_limit_error(self.source, start, record_no))?;
+        let index = u32::try_from(index_value).map_err(|_| index_limit_error(self.source, start, record_no))?;
         let (order, colored) = (self.order, self.colored);
-        write_and_flush(self.output, |w| {
-            write_stream_item(w, index, &value, order, colored)
-        })
+        write_and_flush(self.output, |w| write_stream_item(w, index, &value, order, colored))
     }
 }
 
@@ -124,15 +120,9 @@ impl Write for OutputBridge<'_> {
     }
 }
 
-fn write_and_flush(
-    output: &mut Output,
-    write: impl FnOnce(&mut OutputBridge<'_>) -> io::Result<()>,
-) -> Check {
+fn write_and_flush(output: &mut Output, write: impl FnOnce(&mut OutputBridge<'_>) -> io::Result<()>) -> Check {
     let (result, failure) = {
-        let mut bridge = OutputBridge {
-            output,
-            failure: None,
-        };
+        let mut bridge = OutputBridge { output, failure: None };
         let result = write(&mut bridge);
         (result, bridge.failure.take())
     };
@@ -166,12 +156,7 @@ fn update_value_state(byte: u8, depth: &mut u32, quoted: &mut bool, escaped: &mu
     }
 }
 
-pub fn run_line_stream(
-    input: &mut Input,
-    output: &mut Output,
-    order: ObjectOrder,
-    colored: bool,
-) -> Check {
+pub fn run_line_stream(input: &mut Input, output: &mut Output, order: ObjectOrder, colored: bool) -> Check {
     let source = input.source().clone();
     write_and_flush(output, |w| write_stream_header(w, colored))?;
     let mut writer = RecordWriter {
@@ -217,8 +202,7 @@ pub fn run_line_stream(
             let chunk_len = available.len();
             let new_len = record.len().saturating_add(chunk_len);
             let pending_limit = RECORD_LIMIT_BYTES + 1;
-            let non_cr_pending =
-                new_len == pending_limit && available.last().copied() != Some(b'\r');
+            let non_cr_pending = new_len == pending_limit && available.last().copied() != Some(b'\r');
             if new_len > pending_limit || non_cr_pending {
                 return Err(line_limit_error(&source, line_no, record_no));
             }
@@ -284,12 +268,7 @@ fn confirm_array_open(inp: &mut Input, cur: &mut BytePosition, src: &Source) -> 
     }
 }
 
-pub fn run_array_stream(
-    input: &mut Input,
-    output: &mut Output,
-    order: ObjectOrder,
-    colored: bool,
-) -> Check {
+pub fn run_array_stream(input: &mut Input, output: &mut Output, order: ObjectOrder, colored: bool) -> Check {
     let source = input.source().clone();
     let mut cursor = BytePosition::start();
     confirm_array_open(input, &mut cursor, &source)?;
@@ -387,11 +366,7 @@ pub fn run_array_stream(
                         }
                         if record_len > MAX_STREAM_RECORD_BYTES {
                             let at = first_over.unwrap_or(pos);
-                            return Err(record_limit_error(
-                                &source,
-                                at,
-                                completed.saturating_add(1),
-                            ));
+                            return Err(record_limit_error(&source, at, completed.saturating_add(1)));
                         }
                         record.push(byte);
                         update_value_state(byte, &mut depth, &mut in_string, &mut escaped);
@@ -404,11 +379,7 @@ pub fn run_array_stream(
                         break;
                     }
                     if record_len.saturating_add(1) > MAX_STREAM_RECORD_BYTES {
-                        return Err(record_limit_error(
-                            &source,
-                            position(used),
-                            completed.saturating_add(1),
-                        ));
+                        return Err(record_limit_error(&source, position(used), completed.saturating_add(1)));
                     }
                     record_len = record_len.saturating_add(1);
                     record.push(byte);

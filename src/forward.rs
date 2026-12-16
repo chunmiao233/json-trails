@@ -209,10 +209,7 @@ mod tests {
     #[test]
     fn writes_array_indices_and_stream_items() {
         let value = Value::Array(vec![Value::Null; 12]);
-        let lines: Vec<_> = render(&value, ObjectOrder::Sorted)
-            .lines()
-            .map(str::to_owned)
-            .collect();
+        let lines: Vec<_> = render(&value, ObjectOrder::Sorted).lines().map(str::to_owned).collect();
         assert_eq!(lines.len(), 13);
         assert_eq!(lines[10], "json[9] = null;");
         assert_eq!(lines[12], "json[11] = null;");

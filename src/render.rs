@@ -19,12 +19,7 @@ pub fn write_json<W: Write + ?Sized>(out: &mut W, root: &Node, compact: bool) ->
     out.write_all(b"\n")
 }
 
-fn write_node<W: Write + ?Sized>(
-    out: &mut W,
-    node: &Node,
-    indent: usize,
-    compact: bool,
-) -> io::Result<()> {
+fn write_node<W: Write + ?Sized>(out: &mut W, node: &Node, indent: usize, compact: bool) -> io::Result<()> {
     match node {
         Node::Object(children) => write_object(out, children, indent, compact),
         Node::Array(items) => write_array(out, items, indent, compact),
@@ -74,11 +69,7 @@ fn write_array<W: Write + ?Sized>(
     indent: usize,
     compact: bool,
 ) -> io::Result<()> {
-    let length = items
-        .keys()
-        .next_back()
-        .map(|index| u64::from(*index) + 1)
-        .unwrap_or(0);
+    let length = items.keys().next_back().map(|index| u64::from(*index) + 1).unwrap_or(0);
     if length == 0 {
         return out.write_all(b"[]");
     }
