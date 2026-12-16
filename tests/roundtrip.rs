@@ -28,9 +28,19 @@ fn run(input: &[u8], args: &[&str], context: &str) -> Vec<u8> {
     let output = common::run(&all, input);
     let error = stderr(&output);
     assert_eq!(code(&output), 0, "{context}: {args:?} failed: {error}");
-    assert!(output.stderr.is_empty(), "{context}: unexpected stderr: {error}");
-    assert_eq!(output.stdout.last().copied(), Some(b'\n'), "{context}: no final LF");
-    assert!(!output.stdout.contains(&0x1b), "{context}: output contains ESC");
+    assert!(
+        output.stderr.is_empty(),
+        "{context}: unexpected stderr: {error}"
+    );
+    assert_eq!(
+        output.stdout.last().copied(),
+        Some(b'\n'),
+        "{context}: no final LF"
+    );
+    assert!(
+        !output.stdout.contains(&0x1b),
+        "{context}: output contains ESC"
+    );
     output.stdout
 }
 
@@ -93,7 +103,12 @@ fn spec_stream_matrix_matches_whole_document() {
         }
         let restored = run(&from_lines, &["-u"], &context);
         let expanded = run(&restored, &[], &context);
-        assert_bytes_eq(&expanded, &canonical, &context, "stream roundtrip re-expansion");
+        assert_bytes_eq(
+            &expanded,
+            &canonical,
+            &context,
+            "stream roundtrip re-expansion",
+        );
     }
 }
 
@@ -144,7 +159,12 @@ fn generated_documents_roundtrip_and_are_stable() {
         assert_bytes_eq(&expanded, &canonical, &context, "compact roundtrip");
         if index % 10 == 0 {
             let compact_again = run(&canonical, &["-u", "--compact"], &context);
-            assert_bytes_eq(&compact_again, &compact, &context, "repeated compact reverse");
+            assert_bytes_eq(
+                &compact_again,
+                &compact,
+                &context,
+                "repeated compact reverse",
+            );
             let pretty = run(&canonical, &["-u"], &context);
             let pretty_expanded = run(&pretty, &[], &context);
             assert_bytes_eq(&pretty_expanded, &canonical, &context, "pretty roundtrip");
@@ -153,7 +173,12 @@ fn generated_documents_roundtrip_and_are_stable() {
             let unsorted = run(input, &["--no-sort"], &context);
             let restored = run(&unsorted, &["-u", "--compact"], &context);
             let restored_expanded = run(&restored, &[], &context);
-            assert_bytes_eq(&restored_expanded, &canonical, &context, "no-sort roundtrip");
+            assert_bytes_eq(
+                &restored_expanded,
+                &canonical,
+                &context,
+                "no-sort roundtrip",
+            );
         }
     }
 }
@@ -168,8 +193,8 @@ fn generate_document(rng: &mut Rng, index: usize) -> String {
         _ => rng.below(8),
     };
     let mut budget = 50 + rng.below(90);
-    let force = depth > 0 && index % 3 != 0;
-    let root = generate_value(rng, depth, &mut budget, force, index % 17 == 0);
+    let force = depth > 0 && !index.is_multiple_of(3);
+    let root = generate_value(rng, depth, &mut budget, force, index.is_multiple_of(17));
     let mut output = String::new();
     serialize(&root, &mut output);
     output
@@ -196,7 +221,11 @@ fn generate_value(
     } else {
         3
     };
-    let len = if wide { 1 + rng.below(12) } else { rng.below(max_len + 1) };
+    let len = if wide {
+        1 + rng.below(12)
+    } else {
+        rng.below(max_len + 1)
+    };
     if rng.below(2) == 0 {
         let mut items = Vec::with_capacity(len);
         for _ in 0..len {
@@ -222,9 +251,32 @@ fn generate_value(
 
 fn unique_key(rng: &mut Rng, used: &mut HashSet<String>, position: usize) -> String {
     const KEYS: &[&str] = &[
-        "a", "b", "z", "A", "0", "$id", "_x", "class", "true", "a.b", "", "中文", "é",
-        "e\u{301}", "a=b;[]", "a\"b", "a\\b", "\n", "\t", "\u{0}", "x y", "$", "\u{7f}",
-        "\u{80}", "😀", "4294967295",
+        "a",
+        "b",
+        "z",
+        "A",
+        "0",
+        "$id",
+        "_x",
+        "class",
+        "true",
+        "a.b",
+        "",
+        "中文",
+        "é",
+        "e\u{301}",
+        "a=b;[]",
+        "a\"b",
+        "a\\b",
+        "\n",
+        "\t",
+        "\u{0}",
+        "x y",
+        "$",
+        "\u{7f}",
+        "\u{80}",
+        "😀",
+        "4294967295",
     ];
     let base = KEYS[rng.below(KEYS.len())];
     let mut attempt = 0;
@@ -253,8 +305,17 @@ fn generate_scalar(rng: &mut Rng) -> Node {
 
 fn generate_number(rng: &mut Rng) -> String {
     const SPECIAL: &[&str] = &[
-        "0", "-0", "-0.0", "0.0", "1.2300E+02", "9007199254740993",
-        "18446744073709551616", "1e400", "1e-999", "123456789012345678901234567890", "0e0",
+        "0",
+        "-0",
+        "-0.0",
+        "0.0",
+        "1.2300E+02",
+        "9007199254740993",
+        "18446744073709551616",
+        "1e400",
+        "1e-999",
+        "123456789012345678901234567890",
+        "0e0",
     ];
     if rng.below(4) == 0 {
         return SPECIAL[rng.below(SPECIAL.len())].to_owned();

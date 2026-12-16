@@ -28,7 +28,10 @@ fn assert_data_error_loose(
     let Some((diagnostic, hint_line)) = text.split_once("\nhint: ") else {
         panic!("missing hint line: {text:?}");
     };
-    assert!(!diagnostic[prefix.len()..].trim().is_empty(), "missing reason");
+    assert!(
+        !diagnostic[prefix.len()..].trim().is_empty(),
+        "missing reason"
+    );
     if !reason_fragment.is_empty() {
         assert!(diagnostic.contains(reason_fragment), "stderr = {text:?}");
     }
@@ -60,9 +63,8 @@ fn assert_conflict(
     assert_eq!(code(output), 4, "stderr: {}", stderr(output));
     assert!(output.stdout.is_empty(), "conflict wrote stdout");
     let text = stderr(output);
-    let prefix = format!(
-        "json-trails: <stdin>:{line}:{column}: type conflict at {path}: old type = "
-    );
+    let prefix =
+        format!("json-trails: <stdin>:{line}:{column}: type conflict at {path}: old type = ");
     assert!(text.starts_with(&prefix), "stderr = {text:?}");
     let rest = &text[prefix.len()..];
     assert!(rest.starts_with(old_type), "old type mismatch: {text:?}");
@@ -92,21 +94,81 @@ fn nested_statement(segments: usize, rhs: &str) -> Vec<u8> {
 fn rejects_strict_json_violations() {
     let cases: &[(&[u8], u64, &str, &str)] = &[
         (b"", 1, "expected a JSON value", "provide one JSON value"),
-        (b"null trailing", 6, "trailing content after JSON value", "remove extra characters"),
-        (b"// comment", 1, "expected a JSON value", "provide one JSON value"),
+        (
+            b"null trailing",
+            6,
+            "trailing content after JSON value",
+            "remove extra characters",
+        ),
+        (
+            b"// comment",
+            1,
+            "expected a JSON value",
+            "provide one JSON value",
+        ),
         (b"NaN", 1, "expected a JSON value", "provide one JSON value"),
-        (b"Infinity", 1, "expected a JSON value", "provide one JSON value"),
-        (b"[1,]", 4, "expected a JSON value", "provide one JSON value"),
-        (b"{\"a\":1,}", 8, "expected a double-quoted object key", "start every object key"),
-        (b"truX", 4, "invalid JSON literal", "write true, false, or null"),
-        (b"[+1]", 2, "expected a JSON value", "provide one JSON value"),
+        (
+            b"Infinity",
+            1,
+            "expected a JSON value",
+            "provide one JSON value",
+        ),
+        (
+            b"[1,]",
+            4,
+            "expected a JSON value",
+            "provide one JSON value",
+        ),
+        (
+            b"{\"a\":1,}",
+            8,
+            "expected a double-quoted object key",
+            "start every object key",
+        ),
+        (
+            b"truX",
+            4,
+            "invalid JSON literal",
+            "write true, false, or null",
+        ),
+        (
+            b"[+1]",
+            2,
+            "expected a JSON value",
+            "provide one JSON value",
+        ),
         (b"\"\\x\"", 3, "invalid escape sequence", "or \\uXXXX"),
-        (b"\"\\uD800x\"", 8, "high surrogate without a low surrogate", "follow each high surrogate"),
-        (b"\"\x01\"", 2, "unescaped control character", "escape control characters"),
+        (
+            b"\"\\uD800x\"",
+            8,
+            "high surrogate without a low surrogate",
+            "follow each high surrogate",
+        ),
+        (
+            b"\"\x01\"",
+            2,
+            "unescaped control character",
+            "escape control characters",
+        ),
         (b"[01]", 3, "leading zero in number", "remove leading zeros"),
-        (b"[1e+]", 5, "expected digit in exponent", "write at least one digit after"),
-        (b"\"\xFF\"", 2, "invalid UTF-8 sequence", "save the input as valid UTF-8"),
-        (b"\xEF\xBB\xBF{}", 1, "UTF-8 byte order mark is not allowed", "without a byte order mark"),
+        (
+            b"[1e+]",
+            5,
+            "expected digit in exponent",
+            "write at least one digit after",
+        ),
+        (
+            b"\"\xFF\"",
+            2,
+            "invalid UTF-8 sequence",
+            "save the input as valid UTF-8",
+        ),
+        (
+            b"\xEF\xBB\xBF{}",
+            1,
+            "UTF-8 byte order mark is not allowed",
+            "without a byte order mark",
+        ),
     ];
 
     for &(input, column, reason, hint) in cases {
@@ -135,10 +197,7 @@ fn rejects_duplicate_keys_after_escape_decoding() {
 
 #[test]
 fn reports_physical_lines_and_byte_columns() {
-    let cases: &[(&[u8], u64, u64)] = &[
-        (r#"["中",?]"#.as_bytes(), 1, 8),
-        (b"[1,\n ?]", 2, 2),
-    ];
+    let cases: &[(&[u8], u64, u64)] = &[(r#"["中",?]"#.as_bytes(), 1, 8), (b"[1,\n ?]", 2, 2)];
     for &(input, line, column) in cases {
         let output = run_forward(input);
         assert_data_error(
@@ -223,21 +282,96 @@ fn reverse_enforces_path_and_rhs_depth_boundary() {
 #[test]
 fn rejects_malformed_reverse_statements() {
     let cases: &[(&[u8], u64, &str, &str)] = &[
-        (b"foo = 1;", 1, "expected root 'json'", "start each assignment with lowercase json"),
-        (b"json.class = 1;", 6, "reserved word cannot be used as a bare key", "write the key in brackets"),
-        (b"json[01] = 1;", 7, "array index has a leading zero", "write 0 or a number"),
-        (b"json[-1] = 1;", 6, "invalid character in array index", "use only ASCII digits"),
-        (b"json[+1] = 1;", 6, "invalid character in array index", "use only ASCII digits"),
-        (b"json[1.0] = 1;", 7, "invalid character in array index", "use only ASCII digits"),
-        (b"json[] = 1;", 6, "expected an array index", "write an index"),
-        (b"json = +1;", 8, "expected a decimal digit", "write a decimal digit"),
-        (b"json = 1e+;", 11, "expected digit in exponent", "write at least one digit after"),
-        (b"json = 'x';", 8, "expected a JSON value", "write a double-quoted string"),
-        (b"json = \"\\x\";", 10, "invalid escape sequence", "or \\uXXXX"),
-        (b"json = {\"a\":1};", 9, "expected '}' to close empty object", "only {}"),
-        (b"json = [1];", 9, "expected ']' to close empty array", "only []"),
-        (b"json = 1; json.a = 2;", 11, "unexpected content after ';'", "put each assignment on a single line"),
-        (b"\x1b[1;34mjson = 1;", 1, "expected root 'json'", "start each assignment"),
+        (
+            b"foo = 1;",
+            1,
+            "expected root 'json'",
+            "start each assignment with lowercase json",
+        ),
+        (
+            b"json.class = 1;",
+            6,
+            "reserved word cannot be used as a bare key",
+            "write the key in brackets",
+        ),
+        (
+            b"json[01] = 1;",
+            7,
+            "array index has a leading zero",
+            "write 0 or a number",
+        ),
+        (
+            b"json[-1] = 1;",
+            6,
+            "invalid character in array index",
+            "use only ASCII digits",
+        ),
+        (
+            b"json[+1] = 1;",
+            6,
+            "invalid character in array index",
+            "use only ASCII digits",
+        ),
+        (
+            b"json[1.0] = 1;",
+            7,
+            "invalid character in array index",
+            "use only ASCII digits",
+        ),
+        (
+            b"json[] = 1;",
+            6,
+            "expected an array index",
+            "write an index",
+        ),
+        (
+            b"json = +1;",
+            8,
+            "expected a decimal digit",
+            "write a decimal digit",
+        ),
+        (
+            b"json = 1e+;",
+            11,
+            "expected digit in exponent",
+            "write at least one digit after",
+        ),
+        (
+            b"json = 'x';",
+            8,
+            "expected a JSON value",
+            "write a double-quoted string",
+        ),
+        (
+            b"json = \"\\x\";",
+            10,
+            "invalid escape sequence",
+            "or \\uXXXX",
+        ),
+        (
+            b"json = {\"a\":1};",
+            9,
+            "expected '}' to close empty object",
+            "only {}",
+        ),
+        (
+            b"json = [1];",
+            9,
+            "expected ']' to close empty array",
+            "only []",
+        ),
+        (
+            b"json = 1; json.a = 2;",
+            11,
+            "unexpected content after ';'",
+            "put each assignment on a single line",
+        ),
+        (
+            b"\x1b[1;34mjson = 1;",
+            1,
+            "expected root 'json'",
+            "start each assignment",
+        ),
     ];
     for &(input, column, reason, hint) in cases {
         let output = run_reverse(input);
@@ -267,15 +401,78 @@ fn scalar_is_replaced_by_container_when_descending() {
 #[test]
 fn reports_conflicts_with_path_types_and_segment_location() {
     let cases = [
-        (b"json = {};\njson = [];".as_slice(), 2, 1, "json", "object", "array"),
-        (b"json[0] = {};\njson[0] = [];".as_slice(), 2, 5, "json[0]", "object", "array"),
-        (b"json.a = [];\njson.a.x = 1;".as_slice(), 2, 5, "json.a", "array", "object"),
-        (b"json.a.x = 1;\njson.a = 0;".as_slice(), 2, 5, "json.a", "object", "number"),
-        (b"json = {};\n  json = [];".as_slice(), 2, 3, "json", "object", "array"),
-        (b"json.a.x = 1;\n  json.a = 0;".as_slice(), 2, 7, "json.a", "object", "number"),
-        ("json.中.a = [];\njson.中.a.x = 1;".as_bytes(), 2, 9, "json.中.a", "array", "object"),
-        (b"json[\"x.y\"] = [];\njson[\"x.y\"].z = 1;".as_slice(), 2, 5, "json[\"x.y\"]", "array", "object"),
-        (b"json[\"x.y\"].a = [];\njson[\"x.y\"].a.z = 1;".as_slice(), 2, 12, "json[\"x.y\"].a", "array", "object"),
+        (
+            b"json = {};\njson = [];".as_slice(),
+            2,
+            1,
+            "json",
+            "object",
+            "array",
+        ),
+        (
+            b"json[0] = {};\njson[0] = [];".as_slice(),
+            2,
+            5,
+            "json[0]",
+            "object",
+            "array",
+        ),
+        (
+            b"json.a = [];\njson.a.x = 1;".as_slice(),
+            2,
+            5,
+            "json.a",
+            "array",
+            "object",
+        ),
+        (
+            b"json.a.x = 1;\njson.a = 0;".as_slice(),
+            2,
+            5,
+            "json.a",
+            "object",
+            "number",
+        ),
+        (
+            b"json = {};\n  json = [];".as_slice(),
+            2,
+            3,
+            "json",
+            "object",
+            "array",
+        ),
+        (
+            b"json.a.x = 1;\n  json.a = 0;".as_slice(),
+            2,
+            7,
+            "json.a",
+            "object",
+            "number",
+        ),
+        (
+            "json.中.a = [];\njson.中.a.x = 1;".as_bytes(),
+            2,
+            9,
+            "json.中.a",
+            "array",
+            "object",
+        ),
+        (
+            b"json[\"x.y\"] = [];\njson[\"x.y\"].z = 1;".as_slice(),
+            2,
+            5,
+            "json[\"x.y\"]",
+            "array",
+            "object",
+        ),
+        (
+            b"json[\"x.y\"].a = [];\njson[\"x.y\"].a.z = 1;".as_slice(),
+            2,
+            12,
+            "json[\"x.y\"].a",
+            "array",
+            "object",
+        ),
     ];
     for (input, line, column, path, old_type, new_requirement) in cases {
         let output = run_reverse(input);
@@ -290,13 +487,7 @@ fn enforces_reverse_index_bounds_and_sparse_limit() {
     assert!(!stderr(&output).contains("out of range"));
 
     let output = run_reverse(b"json[4294967296] = 1;");
-    assert_data_error(
-        &output,
-        1,
-        15,
-        "array index is out of range",
-        "4294967295",
-    );
+    assert_data_error(&output, 1, 15, "array index is out of range", "4294967295");
 
     let output = run_reverse(b"json[4294967295] = 1;");
     assert_data_error_loose(&output, "json-trails: <stdin>:", "", "");

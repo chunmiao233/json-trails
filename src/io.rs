@@ -13,9 +13,7 @@ impl<R: Read> Read for Retry<R> {
     fn read(&mut self, buffer: &mut [u8]) -> io::Result<usize> {
         loop {
             match self.0.read(buffer) {
-                Err(cause)
-                    if cause.kind() == io::ErrorKind::Interrupted =>
-                {
+                Err(cause) if cause.kind() == io::ErrorKind::Interrupted => {
                     continue;
                 }
                 result => return result,
@@ -35,10 +33,7 @@ impl Input {
     pub fn stdin() -> Self {
         let source = Source::Stdin;
         let reader: Box<dyn Read> = Box::new(io::stdin());
-        let reader = BufReader::with_capacity(
-            BUFFER_CAPACITY,
-            Retry(reader),
-        );
+        let reader = BufReader::with_capacity(BUFFER_CAPACITY, Retry(reader));
         Self(source, reader)
     }
 
@@ -48,25 +43,16 @@ impl Input {
         let file = loop {
             match File::open(path) {
                 Ok(file) => break file,
-                Err(cause)
-                    if cause.kind() == io::ErrorKind::Interrupted =>
-                {
+                Err(cause) if cause.kind() == io::ErrorKind::Interrupted => {
                     continue;
                 }
                 Err(cause) => {
-                    return Err(Error::from_io(
-                        source.clone(),
-                        IoOperation::Open,
-                        cause,
-                    ));
+                    return Err(Error::from_io(source.clone(), IoOperation::Open, cause));
                 }
             }
         };
         let reader: Box<dyn Read> = Box::new(file);
-        let reader = BufReader::with_capacity(
-            BUFFER_CAPACITY,
-            Retry(reader),
-        );
+        let reader = BufReader::with_capacity(BUFFER_CAPACITY, Retry(reader));
         Ok(Self(source, reader))
     }
 
@@ -76,20 +62,14 @@ impl Input {
 
     pub fn fill_buf(&mut self) -> Result<&[u8]> {
         let source = &self.0;
-        self.1
-            .fill_buf()
-            .map_err(|cause| read_error(source, cause))
+        self.1.fill_buf().map_err(|cause| read_error(source, cause))
     }
 
     pub fn consume(&mut self, amount: usize) {
         self.1.consume(amount);
     }
 
-    pub fn read_until(
-        &mut self,
-        delimiter: u8,
-        out: &mut Vec<u8>,
-    ) -> Result<usize> {
+    pub fn read_until(&mut self, delimiter: u8, out: &mut Vec<u8>) -> Result<usize> {
         let source = &self.0;
         self.1
             .read_until(delimiter, out)

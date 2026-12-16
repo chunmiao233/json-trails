@@ -5,7 +5,11 @@ use std::process::Output;
 use common::{assert_success, code, run, stderr};
 
 fn reverse(input: &[u8], compact: bool) -> Output {
-    let args: &[&str] = if compact { &["-u", "--compact"] } else { &["-u"] };
+    let args: &[&str] = if compact {
+        &["-u", "--compact"]
+    } else {
+        &["-u"]
+    };
     run(args, input)
 }
 
@@ -16,10 +20,17 @@ fn assert_ok(output: &Output, expected: &[u8]) {
 
 fn assert_data_error_at(output: &Output, line: u32, column: u32, needles: &[&str]) {
     assert_eq!(code(output), 4, "stderr: {}", stderr(output));
-    assert!(output.stdout.is_empty(), "stdout bytes: {}", output.stdout.len());
+    assert!(
+        output.stdout.is_empty(),
+        "stdout bytes: {}",
+        output.stdout.len()
+    );
     let text = stderr(output);
     let prefix = format!("json-trails: <stdin>:{line}:{column}:");
-    assert!(text.starts_with(&prefix), "expected prefix {prefix:?}, got {text:?}");
+    assert!(
+        text.starts_with(&prefix),
+        "expected prefix {prefix:?}, got {text:?}"
+    );
     for needle in needles {
         assert!(text.contains(*needle), "missing {needle:?} in {text:?}");
     }
@@ -84,13 +95,55 @@ fn section_five_success_rows() {
 #[test]
 fn section_five_and_container_conflicts() {
     let cases = [
-        ("json.a.x = 1;\njson.a = 0;\n", 2, 5, "json.a", "object", "number"),
-        ("json.a = [];\njson.a.x = 1;\n", 2, 5, "json.a", "array", "object"),
-        ("json[0] = {};\njson[0] = [];\n", 2, 5, "json[0]", "object", "array"),
-        ("json[0] = [];\njson[0] = {};\n", 2, 5, "json[0]", "array", "object"),
-        ("json.a = {};\njson.a[0] = 1;\n", 2, 5, "json.a", "object", "array"),
+        (
+            "json.a.x = 1;\njson.a = 0;\n",
+            2,
+            5,
+            "json.a",
+            "object",
+            "number",
+        ),
+        (
+            "json.a = [];\njson.a.x = 1;\n",
+            2,
+            5,
+            "json.a",
+            "array",
+            "object",
+        ),
+        (
+            "json[0] = {};\njson[0] = [];\n",
+            2,
+            5,
+            "json[0]",
+            "object",
+            "array",
+        ),
+        (
+            "json[0] = [];\njson[0] = {};\n",
+            2,
+            5,
+            "json[0]",
+            "array",
+            "object",
+        ),
+        (
+            "json.a = {};\njson.a[0] = 1;\n",
+            2,
+            5,
+            "json.a",
+            "object",
+            "array",
+        ),
         ("json = {};\njson = 1;\n", 2, 1, "json", "object", "number"),
-        ("json.a.b = {};\njson.a.b = 1;\n", 2, 7, "json.a.b", "object", "number"),
+        (
+            "json.a.b = {};\njson.a.b = 1;\n",
+            2,
+            7,
+            "json.a.b",
+            "object",
+            "number",
+        ),
     ];
     for (input, line, column, path, old, new) in cases {
         let output = reverse(input.as_bytes(), true);
@@ -165,7 +218,10 @@ fn pretty_and_compact_formatting() {
     let row = "json.b[2].x = 1;\njson.b[0] = 7;\njson.b = [];\njson = {};\n";
     let pretty = "{\n  \"b\": [\n    7,\n    null,\n    {\n      \"x\": 1\n    }\n  ]\n}\n";
     assert_ok(&reverse(row.as_bytes(), false), pretty.as_bytes());
-    assert_ok(&reverse(row.as_bytes(), true), b"{\"b\":[7,null,{\"x\":1}]}\n");
+    assert_ok(
+        &reverse(row.as_bytes(), true),
+        b"{\"b\":[7,null,{\"x\":1}]}\n",
+    );
 
     let empties = "json.a = {};\njson.b = [];\n";
     let pretty_empty = "{\n  \"a\": {},\n  \"b\": []\n}\n";

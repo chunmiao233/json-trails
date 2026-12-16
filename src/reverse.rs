@@ -29,9 +29,8 @@ pub fn run(input: &mut Input, output: &mut Output, compact: bool) -> Result<()> 
         }
 
         if !is_ignored(&line) {
-            let statement = parse_statement(&line).map_err(|error| {
-                error.into_data_error(input.source().clone(), line_number)
-            })?;
+            let statement = parse_statement(&line)
+                .map_err(|error| error.into_data_error(input.source().clone(), line_number))?;
             tree.apply_statement(&statement, input.source(), line_number)?;
         }
 

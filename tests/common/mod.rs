@@ -37,7 +37,10 @@ where
         command.current_dir(directory);
     }
     apply_env(&mut command, envs);
-    command.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped());
+    command
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
     let mut child = command.spawn().expect("spawn json-trails");
     let mut stdin = child.stdin.take().expect("child stdin");
     let data = input.to_vec();
@@ -45,7 +48,11 @@ where
     let output = child.wait_with_output().expect("wait for json-trails");
     let result = writer.join().expect("stdin writer");
     if let Err(error) = result {
-        assert_eq!(error.kind(), ErrorKind::BrokenPipe, "write child stdin: {error}");
+        assert_eq!(
+            error.kind(),
+            ErrorKind::BrokenPipe,
+            "write child stdin: {error}"
+        );
     }
     output
 }

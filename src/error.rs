@@ -45,9 +45,7 @@ impl fmt::Display for Source {
         match self {
             Self::Stdin => f.write_str("<stdin>"),
             Self::Stdout => f.write_str("<stdout>"),
-            Self::File(path) => {
-                f.write_str(&escape_controls(&path.to_string_lossy()))
-            }
+            Self::File(path) => f.write_str(&escape_controls(&path.to_string_lossy())),
         }
     }
 }
@@ -100,13 +98,7 @@ impl DataError {
         reason: impl Into<String>,
         hint: impl Into<String>,
     ) -> Self {
-        Self(
-            source.into(),
-            line,
-            column,
-            reason.into(),
-            hint.into(),
-        )
+        Self(source.into(), line, column, reason.into(), hint.into())
     }
 
     pub fn conflict(
@@ -175,15 +167,9 @@ pub enum Error {
 }
 
 impl Error {
-    pub fn from_io(
-        source: impl Into<Source>,
-        operation: IoOperation,
-        cause: io::Error,
-    ) -> Self {
+    pub fn from_io(source: impl Into<Source>, operation: IoOperation, cause: io::Error) -> Self {
         let source = source.into();
-        if matches!(&source, Source::Stdout)
-            && cause.kind() == io::ErrorKind::BrokenPipe
-        {
+        if matches!(&source, Source::Stdout) && cause.kind() == io::ErrorKind::BrokenPipe {
             Self::BrokenPipe
         } else {
             Self::Io(source, operation, cause)

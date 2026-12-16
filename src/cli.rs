@@ -6,14 +6,10 @@ use crate::color::ColorChoice;
 use crate::error::{Error, UsageError};
 
 pub const VERSION_LINE: &str = "json-trails 0.1.0";
-pub const URL_REASON: &str =
-    "HTTP(S) URL inputs are not supported; use stdin or a local file";
-pub const REVERSE_REASON: &str =
-    "reverse mode only accepts -m/--monochrome and --compact";
-pub const COLOR_REASON: &str =
-    "-m/--monochrome and -c/--colorize are mutually exclusive";
-pub const STREAM_REASON: &str =
-    "-s/--stream and --stream-array are mutually exclusive";
+pub const URL_REASON: &str = "HTTP(S) URL inputs are not supported; use stdin or a local file";
+pub const REVERSE_REASON: &str = "reverse mode only accepts -m/--monochrome and --compact";
+pub const COLOR_REASON: &str = "-m/--monochrome and -c/--colorize are mutually exclusive";
+pub const STREAM_REASON: &str = "-s/--stream and --stream-array are mutually exclusive";
 
 pub const HELP_TEXT: &str = r#"Usage:
   json-trails [-m | -c] [--no-sort] [-s | --stream-array] [--] [FILE|-]
@@ -182,10 +178,7 @@ fn parse_collected(args: &[OsString]) -> Result<Command, UsageError> {
             }
             if looks_like_option(arg) {
                 let Some(token) = arg.to_str() else {
-                    return Err(usage(
-                        arg.to_string_lossy(),
-                        "unknown option",
-                    ));
+                    return Err(usage(arg.to_string_lossy(), "unknown option"));
                 };
                 let opt = match token {
                     "-m" | "--monochrome" => Opt::Mono,
@@ -212,16 +205,12 @@ fn parse_collected(args: &[OsString]) -> Result<Command, UsageError> {
     build_command(seen, input)
 }
 
-fn build_command(
-    seen: Seen,
-    input: Option<PathBuf>,
-) -> Result<Command, UsageError> {
+fn build_command(seen: Seen, input: Option<PathBuf>) -> Result<Command, UsageError> {
     if let Some(ungron) = seen.get(Opt::Reverse) {
-        let arguments: Vec<String> =
-            [Opt::Color, Opt::NoSort, Opt::Stream, Opt::StreamArray]
-                .into_iter()
-                .filter_map(|opt| seen.get(opt).map(str::to_owned))
-                .collect();
+        let arguments: Vec<String> = [Opt::Color, Opt::NoSort, Opt::Stream, Opt::StreamArray]
+            .into_iter()
+            .filter_map(|opt| seen.get(opt).map(str::to_owned))
+            .collect();
         if !arguments.is_empty() {
             let mut arguments = arguments;
             arguments.insert(0, ungron.to_owned());
@@ -240,10 +229,7 @@ fn build_command(
         let arguments = vec![m.to_owned(), c.to_owned()];
         return Err(UsageError(arguments, COLOR_REASON));
     }
-    if let (Some(lines), Some(array)) = (
-        seen.get(Opt::Stream),
-        seen.get(Opt::StreamArray),
-    ) {
+    if let (Some(lines), Some(array)) = (seen.get(Opt::Stream), seen.get(Opt::StreamArray)) {
         let arguments = vec![lines.to_owned(), array.to_owned()];
         return Err(UsageError(arguments, STREAM_REASON));
     }
@@ -259,8 +245,5 @@ fn build_command(
         _ => StreamMode::Single,
     };
     let sort = seen.get(Opt::NoSort).is_none();
-    Ok(Command::Run(
-        input,
-        Mode::Forward(color, sort, stream),
-    ))
+    Ok(Command::Run(input, Mode::Forward(color, sort, stream)))
 }

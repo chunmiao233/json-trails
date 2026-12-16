@@ -47,9 +47,7 @@ pub fn is_bare_key(key: &str) -> bool {
     let Some(first) = chars.next() else {
         return false;
     };
-    is_bare_start(first)
-        && chars.all(is_bare_continue)
-        && !is_reserved_word(key)
+    is_bare_start(first) && chars.all(is_bare_continue) && !is_reserved_word(key)
 }
 
 #[derive(Copy, Clone, Debug, Eq, PartialEq)]
@@ -159,7 +157,9 @@ pub struct Path {
 
 impl Path {
     pub const fn new() -> Self {
-        Self { segments: Vec::new() }
+        Self {
+            segments: Vec::new(),
+        }
     }
 
     pub fn push(&mut self, segment: PathSegment) {
@@ -224,8 +224,14 @@ mod tests {
         assert_eq!(overflow.offset, 9);
         let leading = parse_array_index(b"01").unwrap_err();
         assert_eq!(leading.kind, IndexErrorKind::LeadingZero);
-        assert_eq!(parse_array_index(b"+1").unwrap_err().kind, IndexErrorKind::InvalidDigit);
-        assert_eq!(parse_array_index(b"").unwrap_err().kind, IndexErrorKind::Empty);
+        assert_eq!(
+            parse_array_index(b"+1").unwrap_err().kind,
+            IndexErrorKind::InvalidDigit
+        );
+        assert_eq!(
+            parse_array_index(b"").unwrap_err().kind,
+            IndexErrorKind::Empty
+        );
         assert_eq!(parse_array_index(b"12x").unwrap_err().offset, 2);
     }
 
@@ -239,7 +245,10 @@ mod tests {
         path.push_key("0");
         path.push_index(2);
         path.push_key("x\ny");
-        assert_eq!(path.to_string(), r#"json.a["class"]["a.b"]["0"][2]["x\ny"]"#);
+        assert_eq!(
+            path.to_string(),
+            r#"json.a["class"]["a.b"]["0"][2]["x\ny"]"#
+        );
         assert!(matches!(path.pop(), Some(PathSegment::Key(key)) if key == "x\ny"));
     }
 }

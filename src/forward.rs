@@ -12,9 +12,7 @@ pub enum ObjectOrder {
     Input,
 }
 
-fn sorted_entries(
-    object: &Object,
-) -> Vec<(bool, Cow<'_, str>, usize)> {
+fn sorted_entries(object: &Object) -> Vec<(bool, Cow<'_, str>, usize)> {
     let mut entries: Vec<(bool, Cow<'_, str>, usize)> = object
         .members
         .iter()
@@ -37,10 +35,7 @@ fn sorted_entries(
 }
 
 fn invalid_index_error() -> io::Error {
-    io::Error::new(
-        io::ErrorKind::InvalidData,
-        "array index exceeds 4294967295",
-    )
+    io::Error::new(io::ErrorKind::InvalidData, "array index exceeds 4294967295")
 }
 
 fn write_child<W: Write + ?Sized>(
@@ -65,8 +60,7 @@ fn write_array_children<W: Write + ?Sized>(
     colored: bool,
 ) -> io::Result<()> {
     for (position, child) in items.iter().enumerate() {
-        let index = u32::try_from(position)
-            .map_err(|_| invalid_index_error())?;
+        let index = u32::try_from(position).map_err(|_| invalid_index_error())?;
         path.push_index(index);
         let result = write_node(out, path, child, order, colored);
         let _ = path.pop();
@@ -107,15 +101,9 @@ fn write_node<W: Write + ?Sized>(
 ) -> io::Result<()> {
     match value {
         Value::Null => write_assignment(out, path, &Rhs::Null, colored),
-        Value::Bool(value) => {
-            write_assignment(out, path, &Rhs::Bool(*value), colored)
-        }
-        Value::Number(number) => {
-            write_assignment(out, path, &Rhs::Number(number.clone()), colored)
-        }
-        Value::String(value) => {
-            write_assignment(out, path, &Rhs::String(value.clone()), colored)
-        }
+        Value::Bool(value) => write_assignment(out, path, &Rhs::Bool(*value), colored),
+        Value::Number(number) => write_assignment(out, path, &Rhs::Number(number.clone()), colored),
+        Value::String(value) => write_assignment(out, path, &Rhs::String(value.clone()), colored),
         Value::Array(items) => {
             write_assignment(out, path, &Rhs::EmptyArray, colored)?;
             write_array_children(out, path, items, order, colored)
@@ -137,10 +125,7 @@ pub fn write_document<W: Write + ?Sized>(
     write_node(out, &mut path, value, order, colored)
 }
 
-pub fn write_stream_header<W: Write + ?Sized>(
-    out: &mut W,
-    colored: bool,
-) -> io::Result<()> {
+pub fn write_stream_header<W: Write + ?Sized>(out: &mut W, colored: bool) -> io::Result<()> {
     write_assignment(out, &Path::new(), &Rhs::EmptyArray, colored)
 }
 
@@ -175,15 +160,15 @@ mod tests {
         let value = Value::Object(Object {
             members: vec![
                 member("z", Value::Null),
-                member("a", Value::Array(vec![
-                    Value::Object(Object {
-                        members: vec![member(
-                            "x.y",
-                            Value::String("A\nB".to_owned()),
-                        )],
-                    }),
-                    Value::Array(Vec::new()),
-                ])),
+                member(
+                    "a",
+                    Value::Array(vec![
+                        Value::Object(Object {
+                            members: vec![member("x.y", Value::String("A\nB".to_owned()))],
+                        }),
+                        Value::Array(Vec::new()),
+                    ]),
+                ),
                 member("0", Value::Bool(false)),
             ],
         });

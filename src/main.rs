@@ -51,10 +51,7 @@ fn write_stdout(text: &str, newline: bool) -> Result<(), Error> {
     output.flush()
 }
 
-fn run_config(
-    input: Option<PathBuf>,
-    mode: Mode,
-) -> Result<(), Error> {
+fn run_config(input: Option<PathBuf>, mode: Mode) -> Result<(), Error> {
     let mut input = match input {
         Some(path) => Input::open_file(path)?,
         None => Input::stdin(),
@@ -69,26 +66,16 @@ fn run_config(
             };
             let colored = color::should_colorize(color);
             match stream {
-                StreamMode::Single => {
-                    run_whole(&mut input, &mut output, order, colored)
+                StreamMode::Single => run_whole(&mut input, &mut output, order, colored),
+                StreamMode::Lines => {
+                    stream::run_line_stream(&mut input, &mut output, order, colored)
                 }
-                StreamMode::Lines => stream::run_line_stream(
-                    &mut input,
-                    &mut output,
-                    order,
-                    colored,
-                ),
-                StreamMode::Array => stream::run_array_stream(
-                    &mut input,
-                    &mut output,
-                    order,
-                    colored,
-                ),
+                StreamMode::Array => {
+                    stream::run_array_stream(&mut input, &mut output, order, colored)
+                }
             }
         }
-        Mode::Reverse(compact) => {
-            reverse::run(&mut input, &mut output, compact)
-        }
+        Mode::Reverse(compact) => reverse::run(&mut input, &mut output, compact),
     }
 }
 
@@ -100,11 +87,9 @@ fn run_whole(
 ) -> Result<(), Error> {
     let source = input.source().clone();
     let bytes = input.read_all()?;
-    let value = parse_document(&bytes)
-        .map_err(|error| json_error(&source, &bytes, error))?;
+    let value = parse_document(&bytes).map_err(|error| json_error(&source, &bytes, error))?;
     let mut adapter = OutputAdapter::new(output);
-    let result =
-        forward::write_document(&mut adapter, &value, order, colored);
+    let result = forward::write_document(&mut adapter, &value, order, colored);
     adapter.finish(result)
 }
 

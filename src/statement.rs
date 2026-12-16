@@ -16,7 +16,11 @@ pub struct ParseError {
 }
 impl ParseError {
     const fn new(offset: usize, reason: &'static str, hint: &'static str) -> Self {
-        Self { offset, reason, hint }
+        Self {
+            offset,
+            reason,
+            hint,
+        }
     }
 
     pub fn into_data_error(self, source: impl Into<Source>, line: u64) -> DataError {
@@ -47,7 +51,10 @@ impl Statement {
         if depth == 0 {
             return self.root_offset;
         }
-        self.segment_offsets.get(depth - 1).copied().unwrap_or(self.root_offset)
+        self.segment_offsets
+            .get(depth - 1)
+            .copied()
+            .unwrap_or(self.root_offset)
     }
 }
 
@@ -188,9 +195,7 @@ fn number_rhs(input: &[u8], start: usize) -> Parsed<(NumberToken, usize)> {
     }
     NumberToken::parse(&input[start..end])
         .map(|number| (number, end))
-        .map_err(|error| {
-            syntax_error(input, start + error.offset, error.reason(), error.hint())
-        })
+        .map_err(|error| syntax_error(input, start + error.offset, error.reason(), error.hint()))
 }
 
 fn parse_rhs(input: &[u8], start: usize) -> Parsed<(Rhs, usize)> {
