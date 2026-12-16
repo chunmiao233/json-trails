@@ -59,32 +59,19 @@ fn run_config(input: Option<PathBuf>, mode: Mode) -> Result<(), Error> {
     let mut output = Output::stdout();
     match mode {
         Mode::Forward(color, sort, stream) => {
-            let order = if sort {
-                ObjectOrder::Sorted
-            } else {
-                ObjectOrder::Input
-            };
+            let order = if sort { ObjectOrder::Sorted } else { ObjectOrder::Input };
             let colored = color::should_colorize(color);
             match stream {
                 StreamMode::Single => run_whole(&mut input, &mut output, order, colored),
-                StreamMode::Lines => {
-                    stream::run_line_stream(&mut input, &mut output, order, colored)
-                }
-                StreamMode::Array => {
-                    stream::run_array_stream(&mut input, &mut output, order, colored)
-                }
+                StreamMode::Lines => stream::run_line_stream(&mut input, &mut output, order, colored),
+                StreamMode::Array => stream::run_array_stream(&mut input, &mut output, order, colored),
             }
         }
         Mode::Reverse(compact) => reverse::run(&mut input, &mut output, compact),
     }
 }
 
-fn run_whole(
-    input: &mut Input,
-    output: &mut Output,
-    order: ObjectOrder,
-    colored: bool,
-) -> Result<(), Error> {
+fn run_whole(input: &mut Input, output: &mut Output, order: ObjectOrder, colored: bool) -> Result<(), Error> {
     let source = input.source().clone();
     let bytes = input.read_all()?;
     let value = parse_document(&bytes).map_err(|error| json_error(&source, &bytes, error))?;
@@ -100,16 +87,7 @@ fn json_error(source: &Source, input: &[u8], error: JsonError) -> Error {
     let reason = error.reason;
     let hint = error.hint;
     if let Some(threshold) = error.limit_threshold {
-        DataError::limit(
-            source.clone(),
-            line,
-            column,
-            reason,
-            threshold,
-            "containers",
-            hint,
-        )
-        .into()
+        DataError::limit(source.clone(), line, column, reason, threshold, "containers", hint).into()
     } else {
         DataError::new(source.clone(), line, column, reason, hint).into()
     }

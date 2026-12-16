@@ -28,19 +28,9 @@ fn run(input: &[u8], args: &[&str], context: &str) -> Vec<u8> {
     let output = common::run(&all, input);
     let error = stderr(&output);
     assert_eq!(code(&output), 0, "{context}: {args:?} failed: {error}");
-    assert!(
-        output.stderr.is_empty(),
-        "{context}: unexpected stderr: {error}"
-    );
-    assert_eq!(
-        output.stdout.last().copied(),
-        Some(b'\n'),
-        "{context}: no final LF"
-    );
-    assert!(
-        !output.stdout.contains(&0x1b),
-        "{context}: output contains ESC"
-    );
+    assert!(output.stderr.is_empty(), "{context}: unexpected stderr: {error}");
+    assert_eq!(output.stdout.last().copied(), Some(b'\n'), "{context}: no final LF");
+    assert!(!output.stdout.contains(&0x1b), "{context}: output contains ESC");
     output.stdout
 }
 
@@ -103,12 +93,7 @@ fn spec_stream_matrix_matches_whole_document() {
         }
         let restored = run(&from_lines, &["-u"], &context);
         let expanded = run(&restored, &[], &context);
-        assert_bytes_eq(
-            &expanded,
-            &canonical,
-            &context,
-            "stream roundtrip re-expansion",
-        );
+        assert_bytes_eq(&expanded, &canonical, &context, "stream roundtrip re-expansion");
     }
 }
 
@@ -159,12 +144,7 @@ fn generated_documents_roundtrip_and_are_stable() {
         assert_bytes_eq(&expanded, &canonical, &context, "compact roundtrip");
         if index % 10 == 0 {
             let compact_again = run(&canonical, &["-u", "--compact"], &context);
-            assert_bytes_eq(
-                &compact_again,
-                &compact,
-                &context,
-                "repeated compact reverse",
-            );
+            assert_bytes_eq(&compact_again, &compact, &context, "repeated compact reverse");
             let pretty = run(&canonical, &["-u"], &context);
             let pretty_expanded = run(&pretty, &[], &context);
             assert_bytes_eq(&pretty_expanded, &canonical, &context, "pretty roundtrip");
@@ -173,12 +153,7 @@ fn generated_documents_roundtrip_and_are_stable() {
             let unsorted = run(input, &["--no-sort"], &context);
             let restored = run(&unsorted, &["-u", "--compact"], &context);
             let restored_expanded = run(&restored, &[], &context);
-            assert_bytes_eq(
-                &restored_expanded,
-                &canonical,
-                &context,
-                "no-sort roundtrip",
-            );
+            assert_bytes_eq(&restored_expanded, &canonical, &context, "no-sort roundtrip");
         }
     }
 }
@@ -200,13 +175,7 @@ fn generate_document(rng: &mut Rng, index: usize) -> String {
     output
 }
 
-fn generate_value(
-    rng: &mut Rng,
-    depth: usize,
-    budget: &mut usize,
-    force: bool,
-    wide: bool,
-) -> Node {
+fn generate_value(rng: &mut Rng, depth: usize, budget: &mut usize, force: bool, wide: bool) -> Node {
     if depth == 0 || *budget == 0 {
         return generate_scalar(rng);
     }
@@ -351,8 +320,7 @@ fn generate_number(rng: &mut Rng) -> String {
 }
 
 fn generate_string(rng: &mut Rng) -> String {
-    const CHARS: &str =
-        "aZ0 \"\\/;=<>&\n\r\t\u{8}\u{c}\u{0}\u{7f}\u{80}é中😀\u{301}\u{2028}\u{2029}";
+    const CHARS: &str = "aZ0 \"\\/;=<>&\n\r\t\u{8}\u{c}\u{0}\u{7f}\u{80}é中😀\u{301}\u{2028}\u{2029}";
     let count = CHARS.chars().count();
     let mut text = String::new();
     for _ in 0..rng.below(13) {

@@ -34,10 +34,7 @@ impl NumberErrorKind {
                 "expected a decimal digit",
                 "write a decimal digit, optionally preceded by '-'",
             ),
-            Self::LeadingZero => (
-                "leading zero in number",
-                "remove leading zeros and write zero as 0",
-            ),
+            Self::LeadingZero => ("leading zero in number", "remove leading zeros and write zero as 0"),
             Self::ExpectedFractionDigit => (
                 "expected digit after decimal point",
                 "write at least one digit after '.' or remove the decimal point",
@@ -99,10 +96,7 @@ fn validate(token: &[u8]) -> Result<(), NumberError> {
             index = consume_digits(token, index);
         }
         _ => {
-            return Err(NumberError::new(
-                NumberErrorKind::ExpectedIntegerDigit,
-                index,
-            ));
+            return Err(NumberError::new(NumberErrorKind::ExpectedIntegerDigit, index));
         }
     }
 
@@ -111,10 +105,7 @@ fn validate(token: &[u8]) -> Result<(), NumberError> {
         let digit_start = index;
         index = consume_digits(token, index);
         if index == digit_start {
-            return Err(NumberError::new(
-                NumberErrorKind::ExpectedFractionDigit,
-                index,
-            ));
+            return Err(NumberError::new(NumberErrorKind::ExpectedFractionDigit, index));
         }
     }
 
@@ -126,10 +117,7 @@ fn validate(token: &[u8]) -> Result<(), NumberError> {
         let digit_start = index;
         index = consume_digits(token, index);
         if index == digit_start {
-            return Err(NumberError::new(
-                NumberErrorKind::ExpectedExponentDigit,
-                index,
-            ));
+            return Err(NumberError::new(NumberErrorKind::ExpectedExponentDigit, index));
         }
     }
 

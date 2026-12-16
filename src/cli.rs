@@ -216,10 +216,7 @@ fn build_command(seen: Seen, input: Option<PathBuf>) -> Result<Command, UsageErr
             arguments.insert(0, ungron.to_owned());
             return Err(UsageError(arguments, REVERSE_REASON));
         }
-        return Ok(Command::Run(
-            input,
-            Mode::Reverse(seen.get(Opt::Compact).is_some()),
-        ));
+        return Ok(Command::Run(input, Mode::Reverse(seen.get(Opt::Compact).is_some())));
     }
 
     if let Some(compact) = seen.get(Opt::Compact) {

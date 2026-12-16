@@ -36,12 +36,7 @@ fn auto_color_enabled() -> bool {
     io::stdout().is_terminal() && !blocked && !dumb
 }
 
-pub fn write_token<W: Write + ?Sized>(
-    out: &mut W,
-    colored: bool,
-    style: Style,
-    token: &str,
-) -> io::Result<()> {
+pub fn write_token<W: Write + ?Sized>(out: &mut W, colored: bool, style: Style, token: &str) -> io::Result<()> {
     if colored {
         let sgr = match style {
             Style::Key => "\x1b[1;34m",

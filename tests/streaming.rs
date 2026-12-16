@@ -19,10 +19,7 @@ fn assert_data_error(output: &Output, location: &str, reason: &str) {
     let text = stderr(output);
     assert!(text.contains("json-trails"), "missing program name: {text}");
     assert!(text.contains("<stdin>"), "missing source: {text}");
-    assert!(
-        text.contains(location),
-        "expected location {location} in: {text}"
-    );
+    assert!(text.contains(location), "expected location {location} in: {text}");
     assert!(text.contains(reason), "expected reason {reason} in: {text}");
     assert!(!text.contains('\u{1b}'), "diagnostic contains ESC: {text}");
 }
@@ -63,11 +60,7 @@ fn empty_and_empty_array_streams() {
 
     let output = run(&["--stream-array", "-m"], b"");
     assert_stdout(&output, b"");
-    assert_data_error(
-        &output,
-        "<stdin>:1:1",
-        "expected '[' to start a top-level JSON array",
-    );
+    assert_data_error(&output, "<stdin>:1:1", "expected '[' to start a top-level JSON array");
 
     let output = run(&["--stream-array", "-m"], b" \r\n\t[ \r\n ] \r\n");
     assert_success(&output);
@@ -154,20 +147,10 @@ fn bad_records_keep_only_the_completed_prefix() {
 fn array_stream_rejects_trailing_content_after_partial_output() {
     let output = run(&["--stream-array", "-m"], b"[1] x");
     assert_stdout(&output, b"json = [];\njson[0] = 1;\n");
-    assert_data_error(
-        &output,
-        "<stdin>:1:5",
-        "trailing content after top-level JSON array",
-    );
+    assert_data_error(&output, "<stdin>:1:5", "trailing content after top-level JSON array");
 }
 
-fn assert_first_item_visible(
-    flag: &str,
-    first: &[u8],
-    rest: &[u8],
-    first_line: &[u8],
-    second_line: &[u8],
-) {
+fn assert_first_item_visible(flag: &str, first: &[u8], rest: &[u8], first_line: &[u8], second_line: &[u8]) {
     let mut command = Command::new(env!("CARGO_BIN_EXE_json-trails"));
     command.args([flag, "-m"]);
     command
@@ -216,10 +199,7 @@ fn assert_first_item_visible(
         .recv_timeout(remaining)
         .unwrap_or_else(|error| panic!("{flag}: first item not visible before EOF: {error}"));
     assert_eq!(item.as_slice(), first_line);
-    assert!(
-        start.elapsed() <= Duration::from_secs(3),
-        "{flag}: first item too late"
-    );
+    assert!(start.elapsed() <= Duration::from_secs(3), "{flag}: first item too late");
 
     stdin.write_all(rest).expect("write remaining input");
     stdin.flush().expect("flush remaining input");
@@ -233,13 +213,8 @@ fn assert_first_item_visible(
     reader.join().expect("stdout reader thread");
 
     let mut error_bytes = Vec::new();
-    stderr_pipe
-        .read_to_end(&mut error_bytes)
-        .expect("read child stderr");
-    assert!(
-        receiver.try_recv().is_err(),
-        "{flag}: unexpected extra stdout line"
-    );
+    stderr_pipe.read_to_end(&mut error_bytes).expect("read child stderr");
+    assert!(receiver.try_recv().is_err(), "{flag}: unexpected extra stdout line");
     assert!(status.success(), "{flag}: exit status {status}");
     assert!(error_bytes.is_empty(), "{flag}: unexpected stderr");
 }
@@ -247,11 +222,5 @@ fn assert_first_item_visible(
 #[test]
 fn first_item_is_visible_before_eof_in_both_streaming_modes() {
     assert_first_item_visible("-s", b"1\n", b"2\n", b"json[0] = 1;\n", b"json[1] = 2;\n");
-    assert_first_item_visible(
-        "--stream-array",
-        b"[1,",
-        b"2]",
-        b"json[0] = 1;\n",
-        b"json[1] = 2;\n",
-    );
+    assert_first_item_visible("--stream-array", b"[1,", b"2]", b"json[0] = 1;\n", b"json[1] = 2;\n");
 }

@@ -36,10 +36,7 @@ struct TempDir(PathBuf);
 
 impl TempDir {
     fn new(label: &str) -> Self {
-        let nanos = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .expect("clock")
-            .as_nanos();
+        let nanos = SystemTime::now().duration_since(UNIX_EPOCH).expect("clock").as_nanos();
         let name = format!("json-trails-{label}-{}-{nanos}", std::process::id());
         let path = env::temp_dir().join(name);
         fs::create_dir(&path).expect("create temp dir");
@@ -211,10 +208,7 @@ fn pipe_color_defaults_and_forced_modes() {
     let fragments = b"\x1b[1;34mjson\x1b[0m|\x1b[1;34ma\x1b[0m|\x1b[31m0\x1b[0m|\x1b[31m1\x1b[0m|\x1b[36mtrue\x1b[0m|\x1b[36mnull\x1b[0m|\x1b[35m{}\x1b[0m|\x1b[35m[]\x1b[0m|\x1b[33m\"x.y\"\x1b[0m|\x1b[33m\"v\"\x1b[0m";
     for fragment in fragments.split(|&byte| byte == b'|') {
         assert!(
-            forced
-                .stdout
-                .windows(fragment.len())
-                .any(|window| window == fragment),
+            forced.stdout.windows(fragment.len()).any(|window| window == fragment),
             "missing SGR fragment {fragment:?}"
         );
     }

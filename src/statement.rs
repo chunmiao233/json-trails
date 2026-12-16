@@ -16,11 +16,7 @@ pub struct ParseError {
 }
 impl ParseError {
     const fn new(offset: usize, reason: &'static str, hint: &'static str) -> Self {
-        Self {
-            offset,
-            reason,
-            hint,
-        }
+        Self { offset, reason, hint }
     }
 
     pub fn into_data_error(self, source: impl Into<Source>, line: u64) -> DataError {
@@ -51,10 +47,7 @@ impl Statement {
         if depth == 0 {
             return self.root_offset;
         }
-        self.segment_offsets
-            .get(depth - 1)
-            .copied()
-            .unwrap_or(self.root_offset)
+        self.segment_offsets.get(depth - 1).copied().unwrap_or(self.root_offset)
     }
 }
 
@@ -100,12 +93,7 @@ fn from_string_error(error: StringError) -> ParseError {
     ParseError::new(error.offset, error.reason(), error.hint())
 }
 
-fn syntax_error(
-    input: &[u8],
-    offset: usize,
-    reason: &'static str,
-    hint: &'static str,
-) -> ParseError {
+fn syntax_error(input: &[u8], offset: usize, reason: &'static str, hint: &'static str) -> ParseError {
     let offset = offset.min(input.len());
     if matches!(input.get(offset), Some(byte) if *byte >= 0x80)
         && let Err(error) = text::decode_utf8_scalar(input, offset)
@@ -299,12 +287,7 @@ fn write_quoted<W: Write + ?Sized>(out: &mut W, c: bool, value: &str) -> io::Res
     color::write_token(out, c, Style::Quoted, &encoded)
 }
 
-pub fn write_assignment<W: Write + ?Sized>(
-    out: &mut W,
-    path: &Path,
-    rhs: &Rhs,
-    c: bool,
-) -> io::Result<()> {
+pub fn write_assignment<W: Write + ?Sized>(out: &mut W, path: &Path, rhs: &Rhs, c: bool) -> io::Result<()> {
     color::write_token(out, c, Style::Key, path::ROOT_NAME)?;
     for segment in path.segments() {
         match segment {

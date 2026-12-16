@@ -122,9 +122,7 @@ fn container_type(node: &Node) -> Option<&'static str> {
 
 fn apply_at(node: &mut Node, segs: &[PathSegment], at: usize, ctx: &Context<'_>) -> Check {
     if at == segs.len() {
-        if matches!(&ctx.statement.rhs, Rhs::EmptyObject | Rhs::EmptyArray)
-            && at >= MAX_CONTAINER_DEPTH
-        {
+        if matches!(&ctx.statement.rhs, Rhs::EmptyObject | Rhs::EmptyArray) && at >= MAX_CONTAINER_DEPTH {
             return Err(ctx.depth_limit(at));
         }
         return merge_rhs(node, ctx, at);
@@ -166,13 +164,7 @@ fn merge_rhs(node: &mut Node, ctx: &Context<'_>, at: usize) -> Check {
     }
 }
 
-fn replace(
-    node: &mut Node,
-    value: Node,
-    kind: &'static str,
-    ctx: &Context<'_>,
-    at: usize,
-) -> Check {
+fn replace(node: &mut Node, value: Node, kind: &'static str, ctx: &Context<'_>, at: usize) -> Check {
     if let Some(old) = container_type(node) {
         return Err(ctx.conflict(at, old, kind));
     }
@@ -184,11 +176,7 @@ fn count_nulls(node: &Node, total: &mut u64) -> bool {
     match node {
         Node::Object(children) => children.values().all(|child| count_nulls(child, total)),
         Node::Array(items) => {
-            let length = items
-                .keys()
-                .next_back()
-                .map(|index| u64::from(*index) + 1)
-                .unwrap_or(0);
+            let length = items.keys().next_back().map(|index| u64::from(*index) + 1).unwrap_or(0);
             let holes = length.saturating_sub(items.len() as u64);
             *total = total.saturating_add(holes);
             if *total > MAX_IMPLICIT_NULLS {

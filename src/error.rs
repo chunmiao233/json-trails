@@ -113,9 +113,7 @@ impl DataError {
         let path = path.into();
         let old_type = old_type.into();
         let new_requirement = new_requirement.into();
-        let reason = format!(
-            "type conflict at {path}: old type = {old_type}, new requirement = {new_requirement}"
-        );
+        let reason = format!("type conflict at {path}: old type = {old_type}, new requirement = {new_requirement}");
         Self::new(source, line, column, reason, hint)
     }
 

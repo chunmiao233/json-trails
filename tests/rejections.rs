@@ -12,12 +12,7 @@ fn run_reverse(input: &[u8]) -> Output {
     run(&["-m", "-u"], input)
 }
 
-fn assert_data_error_loose(
-    output: &Output,
-    prefix: &str,
-    reason_fragment: &str,
-    hint_fragment: &str,
-) {
+fn assert_data_error_loose(output: &Output, prefix: &str, reason_fragment: &str, hint_fragment: &str) {
     assert_eq!(code(output), 4, "stderr: {}", stderr(output));
     assert!(output.stdout.is_empty(), "data error wrote stdout");
     let text = stderr(output);
@@ -28,10 +23,7 @@ fn assert_data_error_loose(
     let Some((diagnostic, hint_line)) = text.split_once("\nhint: ") else {
         panic!("missing hint line: {text:?}");
     };
-    assert!(
-        !diagnostic[prefix.len()..].trim().is_empty(),
-        "missing reason"
-    );
+    assert!(!diagnostic[prefix.len()..].trim().is_empty(), "missing reason");
     if !reason_fragment.is_empty() {
         assert!(diagnostic.contains(reason_fragment), "stderr = {text:?}");
     }
@@ -41,30 +33,16 @@ fn assert_data_error_loose(
     }
 }
 
-fn assert_data_error(
-    output: &Output,
-    line: u64,
-    column: u64,
-    reason_fragment: &str,
-    hint_fragment: &str,
-) {
+fn assert_data_error(output: &Output, line: u64, column: u64, reason_fragment: &str, hint_fragment: &str) {
     let prefix = format!("json-trails: <stdin>:{line}:{column}: ");
     assert_data_error_loose(output, &prefix, reason_fragment, hint_fragment);
 }
 
-fn assert_conflict(
-    output: &Output,
-    line: u64,
-    column: u64,
-    path: &str,
-    old_type: &str,
-    new_requirement: &str,
-) {
+fn assert_conflict(output: &Output, line: u64, column: u64, path: &str, old_type: &str, new_requirement: &str) {
     assert_eq!(code(output), 4, "stderr: {}", stderr(output));
     assert!(output.stdout.is_empty(), "conflict wrote stdout");
     let text = stderr(output);
-    let prefix =
-        format!("json-trails: <stdin>:{line}:{column}: type conflict at {path}: old type = ");
+    let prefix = format!("json-trails: <stdin>:{line}:{column}: type conflict at {path}: old type = ");
     assert!(text.starts_with(&prefix), "stderr = {text:?}");
     let rest = &text[prefix.len()..];
     assert!(rest.starts_with(old_type), "old type mismatch: {text:?}");
@@ -100,43 +78,18 @@ fn rejects_strict_json_violations() {
             "trailing content after JSON value",
             "remove extra characters",
         ),
-        (
-            b"// comment",
-            1,
-            "expected a JSON value",
-            "provide one JSON value",
-        ),
+        (b"// comment", 1, "expected a JSON value", "provide one JSON value"),
         (b"NaN", 1, "expected a JSON value", "provide one JSON value"),
-        (
-            b"Infinity",
-            1,
-            "expected a JSON value",
-            "provide one JSON value",
-        ),
-        (
-            b"[1,]",
-            4,
-            "expected a JSON value",
-            "provide one JSON value",
-        ),
+        (b"Infinity", 1, "expected a JSON value", "provide one JSON value"),
+        (b"[1,]", 4, "expected a JSON value", "provide one JSON value"),
         (
             b"{\"a\":1,}",
             8,
             "expected a double-quoted object key",
             "start every object key",
         ),
-        (
-            b"truX",
-            4,
-            "invalid JSON literal",
-            "write true, false, or null",
-        ),
-        (
-            b"[+1]",
-            2,
-            "expected a JSON value",
-            "provide one JSON value",
-        ),
+        (b"truX", 4, "invalid JSON literal", "write true, false, or null"),
+        (b"[+1]", 2, "expected a JSON value", "provide one JSON value"),
         (b"\"\\x\"", 3, "invalid escape sequence", "or \\uXXXX"),
         (
             b"\"\\uD800x\"",
@@ -200,22 +153,10 @@ fn reports_physical_lines_and_byte_columns() {
     let cases: &[(&[u8], u64, u64)] = &[(r#"["中",?]"#.as_bytes(), 1, 8), (b"[1,\n ?]", 2, 2)];
     for &(input, line, column) in cases {
         let output = run_forward(input);
-        assert_data_error(
-            &output,
-            line,
-            column,
-            "expected a JSON value",
-            "provide one JSON value",
-        );
+        assert_data_error(&output, line, column, "expected a JSON value", "provide one JSON value");
     }
     let output = run_reverse("json.中 = ?;".as_bytes());
-    assert_data_error(
-        &output,
-        1,
-        12,
-        "expected a JSON value",
-        "write a double-quoted string",
-    );
+    assert_data_error(&output, 1, 12, "expected a JSON value", "write a double-quoted string");
 }
 
 #[test]
@@ -318,18 +259,8 @@ fn rejects_malformed_reverse_statements() {
             "invalid character in array index",
             "use only ASCII digits",
         ),
-        (
-            b"json[] = 1;",
-            6,
-            "expected an array index",
-            "write an index",
-        ),
-        (
-            b"json = +1;",
-            8,
-            "expected a decimal digit",
-            "write a decimal digit",
-        ),
+        (b"json[] = 1;", 6, "expected an array index", "write an index"),
+        (b"json = +1;", 8, "expected a decimal digit", "write a decimal digit"),
         (
             b"json = 1e+;",
             11,
@@ -342,24 +273,9 @@ fn rejects_malformed_reverse_statements() {
             "expected a JSON value",
             "write a double-quoted string",
         ),
-        (
-            b"json = \"\\x\";",
-            10,
-            "invalid escape sequence",
-            "or \\uXXXX",
-        ),
-        (
-            b"json = {\"a\":1};",
-            9,
-            "expected '}' to close empty object",
-            "only {}",
-        ),
-        (
-            b"json = [1];",
-            9,
-            "expected ']' to close empty array",
-            "only []",
-        ),
+        (b"json = \"\\x\";", 10, "invalid escape sequence", "or \\uXXXX"),
+        (b"json = {\"a\":1};", 9, "expected '}' to close empty object", "only {}"),
+        (b"json = [1];", 9, "expected ']' to close empty array", "only []"),
         (
             b"json = 1; json.a = 2;",
             11,
@@ -401,14 +317,7 @@ fn scalar_is_replaced_by_container_when_descending() {
 #[test]
 fn reports_conflicts_with_path_types_and_segment_location() {
     let cases = [
-        (
-            b"json = {};\njson = [];".as_slice(),
-            2,
-            1,
-            "json",
-            "object",
-            "array",
-        ),
+        (b"json = {};\njson = [];".as_slice(), 2, 1, "json", "object", "array"),
         (
             b"json[0] = {};\njson[0] = [];".as_slice(),
             2,
@@ -433,14 +342,7 @@ fn reports_conflicts_with_path_types_and_segment_location() {
             "object",
             "number",
         ),
-        (
-            b"json = {};\n  json = [];".as_slice(),
-            2,
-            3,
-            "json",
-            "object",
-            "array",
-        ),
+        (b"json = {};\n  json = [];".as_slice(), 2, 3, "json", "object", "array"),
         (
             b"json.a.x = 1;\n  json.a = 0;".as_slice(),
             2,

@@ -21,12 +21,7 @@ pub fn apply_env(command: &mut Command, envs: &[(&str, Option<&str>)]) {
     }
 }
 
-pub fn run_with<I, S>(
-    args: I,
-    input: &[u8],
-    cwd: Option<&Path>,
-    envs: &[(&str, Option<&str>)],
-) -> Output
+pub fn run_with<I, S>(args: I, input: &[u8], cwd: Option<&Path>, envs: &[(&str, Option<&str>)]) -> Output
 where
     I: IntoIterator<Item = S>,
     S: Into<OsString>,
@@ -48,11 +43,7 @@ where
     let output = child.wait_with_output().expect("wait for json-trails");
     let result = writer.join().expect("stdin writer");
     if let Err(error) = result {
-        assert_eq!(
-            error.kind(),
-            ErrorKind::BrokenPipe,
-            "write child stdin: {error}"
-        );
+        assert_eq!(error.kind(), ErrorKind::BrokenPipe, "write child stdin: {error}");
     }
     output
 }
